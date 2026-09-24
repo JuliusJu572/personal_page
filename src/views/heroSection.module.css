@@ -121,8 +121,16 @@
   display: flex;
   flex-direction: column;
   gap: var(--spacing-lg);
-  min-width: 320px;
+  min-width: 390px;
+  max-width: 470px;
   box-shadow: 0 8px 40px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.ctaHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-md);
 }
 
 .ctaTitle {
@@ -132,6 +140,93 @@
   text-transform: uppercase;
   letter-spacing: 0.18em;
   font-weight: var(--font-weight-bold);
+}
+
+.ctaHint {
+  margin: 6px 0 0;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+.ctaVersion {
+  flex-shrink: 0;
+  padding: 5px 9px;
+  border: 1px solid rgba(90, 200, 250, 0.28);
+  border-radius: var(--radius-full);
+  color: #a0d8ff;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+}
+
+.releaseList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.releaseBlock {
+  padding: var(--spacing-md);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.releaseBlockLatest {
+  border-color: rgba(0, 150, 255, 0.3);
+  background: linear-gradient(135deg, rgba(0, 82, 204, 0.19), rgba(0, 30, 90, 0.12));
+}
+
+.releaseBlockPrevious {
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.releaseMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-sm);
+}
+
+.releaseLabel {
+  color: rgba(255, 255, 255, 0.52);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.04em;
+}
+
+.releaseVersion {
+  margin-top: 3px;
+  color: rgba(255, 255, 255, 0.95);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.releaseBadge,
+.releaseFallbackBadge {
+  border-radius: var(--radius-full);
+  padding: 4px 8px;
+  font-size: 10px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.releaseBadge {
+  color: #d6f2ff;
+  background: rgba(0, 150, 255, 0.24);
+  border: 1px solid rgba(90, 200, 250, 0.3);
+}
+
+.releaseFallbackBadge {
+  color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.releaseActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-sm);
 }
 
 .downloadBtns {
@@ -144,7 +239,7 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-md);
-  padding: 14px 20px;
+  padding: 11px 12px;
   border-radius: var(--radius-lg);
   background: rgba(0, 61, 153, 0.1);
   border: 1px solid rgba(0, 113, 227, 0.2);
@@ -154,6 +249,19 @@
   font-weight: var(--font-weight-medium);
   transition: all 0.3s ease;
   cursor: pointer;
+}
+
+.btnArrow {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.releaseLoading {
+  padding: var(--spacing-xl) 0;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: var(--font-size-sm);
+  text-align: center;
 }
 
 .downloadBtn:hover {
@@ -215,9 +323,20 @@
   .ctaCard {
     width: 100%;
     max-width: 400px;
-  }
+    min-width: 0;
+    }
 
   .subtitleEn {
     align-items: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .ctaCard {
+    padding: var(--spacing-xl);
+  }
+
+  .releaseActions {
+    grid-template-columns: 1fr;
   }
 }

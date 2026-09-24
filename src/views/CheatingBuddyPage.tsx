@@ -1,15 +1,16 @@
 import { useState, useEffect } from 'react'
 import { Card } from '../ui/Card'
 import { Container } from '../ui/Container'
+import { HomeNavbar } from '../ui/HomeNavbar'
+import { HomeFooter } from '../ui/HomeFooter'
 import styles from './cheatingBuddyPage.module.css'
-
-const RELEASES_BASE = '/releases'
-const LATEST_URL = '/releases/latest.txt'
-
-interface ReleaseInfo {
-  version: string
-  changelog: string[]
-}
+import {
+  fetchReleaseManifest,
+  getReleaseAssetUrl,
+  LATEST_RELEASE_URL,
+  PREVIOUS_RELEASE_URL,
+  type ReleaseInfo,
+} from '../lib/releases'
 
 const shortcuts = [
   { icon: '📸', name: '截屏识别', win: 'Ctrl + Enter', mac: 'Cmd + Enter' },
@@ -36,33 +37,48 @@ export function CheatingBuddyPage() {
     return ua.includes('mac os') || ua.includes('macintosh') ? 'mac' : 'windows'
   })
 
-  const [release, setRelease] = useState<ReleaseInfo | null>(null)
+  const [releases, setReleases] = useState<{ latest: ReleaseInfo | null; previous: ReleaseInfo | null }>({
+    latest: null,
+    previous: null,
+  })
 
   useEffect(() => {
-    fetch(LATEST_URL)
-      .then((r) => r.json())
-      .then((data) => {
-        let changelog: string[] = []
-        if (Array.isArray(data.changelog)) {
-          changelog = data.changelog
-        } else if (typeof data.changelog === 'string' && data.changelog.trim()) {
-          changelog = data.changelog.split('\n').filter((s: string) => s.trim())
-        }
-        const info: ReleaseInfo = {
-          version: data.version || '',
-          changelog,
-        }
-        setRelease(info)
-      })
+    fetchReleaseManifest(LATEST_RELEASE_URL)
+      .then((latest) => setReleases((current) => ({ ...current, latest })))
+      .catch(() => {})
+    fetchReleaseManifest(PREVIOUS_RELEASE_URL)
+      .then((previous) => setReleases((current) => ({ ...current, previous })))
       .catch(() => {})
   }, [])
 
-  const winUrl = release ? `${RELEASES_BASE}/${release.version}/Lucencia.Setup.exe` : '#'
-  const macUrl = release ? `${RELEASES_BASE}/${release.version}/Lucencia.dmg` : '#'
+  const { latest, previous } = releases
+
+  const renderReleaseDownloads = (release: ReleaseInfo, isLatest: boolean) => (
+    <Card className={[styles.releasePanel, isLatest ? styles.releasePanelLatest : styles.releasePanelPrevious].join(' ')}>
+      <div className={styles.releasePanelHeader}>
+        <div>
+          <span className={styles.releasePanelLabel}>{isLatest ? '最新稳定版' : '上一稳定版'}</span>
+          <strong className={styles.releasePanelVersion}>v{release.version}</strong>
+        </div>
+        <span className={styles.releasePanelBadge}>{isLatest ? '推荐' : '可回退'}</span>
+      </div>
+      <div className={styles.releasePanelActions}>
+        {release.assets.windows && <a href={getReleaseAssetUrl(release, 'windows')} className={styles.downloadBtn} aria-label={`下载 Windows v${release.version}`}>
+          <span>🪟 Windows</span><span>下载 ↓</span>
+        </a>}
+        {release.assets.mac && <a href={getReleaseAssetUrl(release, 'mac')} className={styles.downloadBtn} aria-label={`下载 macOS v${release.version}`}>
+          <span> macOS</span><span>下载 ↓</span>
+        </a>}
+        {!release.assets.windows && !release.assets.mac && <p className={styles.releaseLoading}>此版本安装包暂不可用</p>}
+      </div>
+    </Card>
+  )
 
   return (
-    <Container className={styles.page}>
-      <header className={styles.hero}>
+    <div className={styles.page}>
+      <HomeNavbar />
+      <Container>
+        <header className={styles.hero}>
         <div className={styles.heroContent}>
           <div className={styles.heroImageWrapper}>
             <img
@@ -85,48 +101,26 @@ export function CheatingBuddyPage() {
       </header>
 
       <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>下载</h2>
-        <div className={styles.downloadGrid}>
-          <Card className={styles.downloadCard}>
-            <div className={styles.downloadIcon}>🪟</div>
-            <div className={styles.downloadInfo}>
-              <h3 className={styles.downloadOs}>Windows</h3>
-              <p className={styles.downloadNote}>适用于 Windows 10 / 11</p>
-              {release && <p className={styles.downloadVersion}>v{release.version}</p>}
-            </div>
-            <a
-              href={winUrl}
-              className={styles.downloadBtn}
-              aria-label="下载 Windows 版本"
-            >
-              下载
-            </a>
-          </Card>
-
-          <Card className={styles.downloadCard}>
-            <div className={styles.downloadIcon}>🍎</div>
-            <div className={styles.downloadInfo}>
-              <h3 className={styles.downloadOs}>macOS</h3>
-              <p className={styles.downloadNote}>Apple Silicon (M 系列)</p>
-              {release && <p className={styles.downloadVersion}>v{release.version}</p>}
-            </div>
-            <a
-              href={macUrl}
-              className={styles.downloadBtn}
-              aria-label="下载 macOS 版本"
-            >
-              下载
-            </a>
-          </Card>
+        <div className={styles.downloadHeading}>
+          <div>
+            <h2 className={styles.sectionTitle}>客户端下载</h2>
+            <p className={styles.downloadIntro}>默认推荐最新版本；如果遇到兼容性问题，可以直接回退到上一版。</p>
+          </div>
+          <span className={styles.downloadHint}>Windows · macOS</span>
+        </div>
+        <div className={styles.releaseGrid}>
+          {latest && renderReleaseDownloads(latest, true)}
+          {previous && previous.version !== latest?.version && renderReleaseDownloads(previous, false)}
+          {!latest && <Card className={styles.releasePanel}><p className={styles.releaseLoading}>正在获取可用版本…</p></Card>}
         </div>
       </section>
 
-      {release && release.changelog.length > 0 && (
+      {latest && latest.changelog.length > 0 && (
         <section className={styles.section}>
-          <h2 className={styles.sectionTitle}>更新日志 <span className={styles.changelogVersion}>v{release.version}</span></h2>
+          <h2 className={styles.sectionTitle}>更新日志 <span className={styles.changelogVersion}>v{latest.version}</span></h2>
           <Card className={styles.changelogCard}>
             <ul className={styles.changelogList}>
-              {release.changelog.map((item, i) => (
+              {latest.changelog.map((item, i) => (
                 <li key={i} className={styles.changelogItem}>
                   <span className={styles.changelogDot} />
                   <span>{item}</span>
@@ -174,6 +168,8 @@ export function CheatingBuddyPage() {
           </div>
         </Card>
       </section>
-    </Container>
+      </Container>
+      <HomeFooter />
+    </div>
   )
 }

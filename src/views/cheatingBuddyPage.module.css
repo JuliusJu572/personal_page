@@ -130,6 +130,102 @@
   color: var(--color-text-primary);
 }
 
+.downloadHeading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--spacing-xl);
+}
+
+.downloadIntro {
+  margin: calc(var(--spacing-xl) * -1 + var(--spacing-sm)) 0 var(--spacing-xl);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.downloadHint {
+  margin-bottom: var(--spacing-xl);
+  color: var(--color-text-tertiary);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+}
+
+.releaseGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-lg);
+}
+
+.releasePanel {
+  padding: var(--spacing-xl);
+}
+
+.releasePanelLatest {
+  border-color: rgba(0, 82, 255, 0.35);
+}
+
+.releasePanelPrevious {
+  opacity: 0.9;
+}
+
+.releasePanelHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-lg);
+}
+
+.releasePanelLabel {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.releasePanelVersion {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-text-primary);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xl);
+}
+
+.releasePanelBadge {
+  padding: 4px 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-full);
+  color: var(--color-accent-primary);
+  font-size: var(--font-size-xs);
+}
+
+.releasePanelActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-sm);
+}
+
+.releasePanelActions .downloadBtn {
+  justify-content: space-between;
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+}
+
+.releasePanelLatest .releasePanelActions .downloadBtn:first-child,
+.releasePanelLatest .releasePanelActions .downloadBtn:last-child {
+  background: var(--color-accent-primary);
+  color: #fff;
+}
+
+.releaseLoading {
+  margin: 0;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
 .downloadGrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -363,8 +459,17 @@
 }
 
 @media (max-width: 768px) {
-  .downloadGrid {
+  .downloadGrid,
+  .releaseGrid {
     grid-template-columns: 1fr;
+  }
+
+  .downloadHeading {
+    display: block;
+  }
+
+  .downloadHint {
+    display: none;
   }
 
   .shortcutsHeader {
@@ -421,6 +526,10 @@
 }
 
 @media (max-width: 480px) {
+  .releasePanelActions {
+    grid-template-columns: 1fr;
+  }
+
   .downloadCard {
     flex-direction: column;
     text-align: center;

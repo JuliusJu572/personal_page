@@ -39,6 +39,7 @@ export function HomeNavbar({ minimal = false }: { minimal?: boolean } = {}) {
         </div>
 
         <div className={styles.right}>
+          <Link to="/download" className={styles.downloadBtn}>下载客户端</Link>
           {user ? (
             <div className={styles.userArea}>
               <Link to="/dashboard" className={styles.dashboardLink}>{user.username || '工作台'}</Link>
@@ -65,6 +66,7 @@ export function HomeNavbar({ minimal = false }: { minimal?: boolean } = {}) {
         <div className={[styles.mobileMenu, menuOpen ? styles.mobileMenuOpen : undefined].filter(Boolean).join(' ')}>
           <Link to="/pricing" className={styles.mobileMenuLink} onClick={() => setMenuOpen(false)}>定价</Link>
           <Link to="/guide" className={styles.mobileMenuLink} onClick={() => setMenuOpen(false)}>使用说明</Link>
+          <Link to="/download" className={styles.mobileMenuLink} onClick={() => setMenuOpen(false)}>下载客户端</Link>
           {user ? (
             <>
               <Link to="/dashboard" className={styles.mobileMenuLink} onClick={() => setMenuOpen(false)}>{user.username || '工作台'}</Link>
