@@ -13,9 +13,10 @@ export type ReleaseInfo = {
 }
 
 function normalizeChangelog(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(String).filter((item) => item.trim())
-  if (typeof value === 'string') return value.split('\n').map((item) => item.trim()).filter(Boolean)
-  return []
+  const lines = Array.isArray(value) ? value.map(String) : typeof value === 'string' ? value.split('\n') : []
+  return lines.map(item => item.trim())
+    .filter(item => item && !/^#{1,6}\s+Lucencia\s+v?\d+\.\d+\.\d+$/i.test(item))
+    .map(item => item.replace(/^(?:#{1,6}|[•*-])\s+/, ''))
 }
 
 const validVersion = (value: string) => /^\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?$/i.test(value)

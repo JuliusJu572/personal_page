@@ -39,6 +39,14 @@ describe('release manifests', () => {
     })
   })
 
+  it('presents release notes without duplicate headings or doubled bullets', async () => {
+    vi.stubGlobal('fetch', async (url: string) => url.endsWith('txt')
+      ? Response.json({ version: '6.1.0', changelog: '## Lucencia 6.1.0\n\n- 新功能\n• 修复\n## 安装与升级\n说明' })
+      : new Response(null, { status: 404 }))
+    const release = await fetchReleaseManifest('/releases/latest.txt')
+    expect(release.changelog).toEqual(['新功能', '修复', '安装与升级', '说明'])
+  })
+
   it('throws when the release manifest returns a non-OK status', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('not found', { status: 404 })))
     await expect(fetchReleaseManifest('/releases/latest.txt')).rejects.toThrow('404')
