@@ -20,6 +20,7 @@ class ApiError extends Error {
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    'X-Lucencia-Client': 'web',
     ...((options.headers as Record<string, string>) || {}),
   }
 
@@ -29,11 +30,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     credentials: 'include', // send & receive HttpOnly cookies automatically
   })
 
-  const data = await res.json().catch(() => ({}))
+  const data = await res.json().catch(() => null)
 
-  if (!res.ok) {
+  if (!res.ok || !data || data.success === false) {
     throw new ApiError(
-      data?.error || `HTTP ${res.status}`,
+      data?.error || (res.ok ? '服务器返回的数据不完整，请重试' : `请求未完成（${res.status}）`),
       data?.code || '',
       res.status,
     )
@@ -44,7 +45,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export interface LoginResponse {
   success: boolean
-  token: string
+  token?: string
   user: {
     id: number
     username: string
@@ -63,7 +64,7 @@ export interface LoginResponse {
 
 export interface RegisterResponse {
   success: boolean
-  token: string
+  token?: string
   user: {
     id: number
     username: string
@@ -109,8 +110,14 @@ export interface DashboardResponse {
   weeklyUsedPoints: number
   monthlyUsedPoints: number
   lastWeeklyReset: string | null
-  nextWeeklyReset: string
-  nextMonthlyReset: string
+  nextWeeklyReset: string | null
+  nextMonthlyReset: string | null
+  singleQuota?: number | null
+  singleUsed?: number | null
+  durationSeconds?: number | null
+  basicOnly?: boolean
+  reason?: string | null
+  entitlementId?: string
   serverTime: string
   payMode: number
   payModeLabel: string
@@ -133,6 +140,7 @@ export interface BalanceResponse {
 }
 
 export interface KnowledgeCardMeta {
+  version: number
   id: string
   name: string
   createdAt: number
@@ -186,12 +194,56 @@ export interface FeatureComparisonItem {
   premium: string
 }
 
+export interface UpgradePreviewResponse {
+  success: boolean
+  canUpgrade: boolean
+  reason?: string
+  currentPayMode?: number
+  currentPlanPrice?: number
+  targetPayMode?: number
+  targetPlanPrice?: number
+  remainingDays?: number
+  effectiveDays?: number
+  upgradePrice?: number
+  newExpiresAt?: string
+}
+
 export interface PricingResponse {
   success: boolean
   subscriptionPlans: PricingPlanApi[]
   onetimePlans: PricingPlanApi[]
   featureComparison: Record<string, FeatureComparisonItem>
 }
+
+export type OrderHistory = {
+  outTradeNo: string
+  planId: string
+  billingType: 'subscription' | 'one_time'
+  amount: string
+  status: string
+  createdAt: string
+  paidAt: string | null
+  refundAmount: string | null
+  sessionStartedAt: string | null
+  expiresAt: string | null
+  offer: { version: number; durationSeconds?: number; quota?: number; weeklyQuota?: number; monthlyLimit?: number; models?: string[] } | null
+  events: { event: string; at: string }[]
+}
+
+export type UsageRecord = {
+  id: string
+  createdAt: string
+  callType: string
+  model: string
+  points: number
+  status: string
+  estimated: boolean
+  reason: string | null
+  firstMs: number | null
+  elapsedMs: number | null
+}
+
+export type CardWrite = { operationId: string; version?: number; owner?: string }
 
 export const api = {
   login(username: string, password: string) {
@@ -272,26 +324,33 @@ export const api = {
   },
 
   getKnowledgeCard(cardId: string) {
-    return request<KnowledgeCardGetResponse>(`/api/knowledge-cards/${cardId}`)
+    return request<KnowledgeCardGetResponse>(`/api/knowledge-cards/${encodeURIComponent(cardId)}`)
   },
 
-  saveKnowledgeCard(markdown: string, name: string) {
+  saveKnowledgeCard(markdown: string, name: string, write?: CardWrite) {
     return request<KnowledgeCardSaveResponse>('/api/knowledge-cards/save', {
       method: 'POST',
-      body: JSON.stringify({ markdown, name }),
+      body: JSON.stringify({ markdown, name, ...write }),
     })
   },
 
-  updateKnowledgeCard(cardId: string, markdown: string, name?: string) {
-    return request<KnowledgeCardSaveResponse>(`/api/knowledge-cards/${cardId}`, {
+  updateKnowledgeCard(cardId: string, markdown: string, name?: string, write?: CardWrite) {
+    return request<KnowledgeCardSaveResponse>(`/api/knowledge-cards/${encodeURIComponent(cardId)}`, {
       method: 'PUT',
-      body: JSON.stringify({ markdown, name }),
+      body: JSON.stringify({ markdown, name, ...write }),
     })
   },
 
-  deleteKnowledgeCard(cardId: string) {
-    return request<{ success: boolean }>(`/api/knowledge-cards/${cardId}`, {
+  deleteKnowledgeCard(cardId: string, write?: CardWrite) {
+    return request<{ success: boolean }>(`/api/knowledge-cards/${encodeURIComponent(cardId)}`, {
       method: 'DELETE',
+      body: JSON.stringify(write),
+    })
+  },
+
+  getAuthorizationState(code: string, signal: AbortSignal) {
+    return request<{ success: boolean; status: 'waiting' | 'received' | 'expired' }>('/auth/client-status', {
+      method: 'POST', body: JSON.stringify({ code }), signal,
     })
   },
 
@@ -306,7 +365,15 @@ export const api = {
     })
   },
 
-  getPaymentStatus(orderNo: string) {
+  getOrderHistory() {
+    return request<{ success: boolean; orders: OrderHistory[] }>('/api/payment/history')
+  },
+
+  getRecentUsage() {
+    return request<{ success: boolean; requests: UsageRecord[] }>('/api/v2/usage')
+  },
+
+  getPaymentStatus(orderNo: string, signal?: AbortSignal) {
     return request<{
       success: boolean
       order: {
@@ -318,7 +385,13 @@ export const api = {
         status: string
         paid_at: string | null
       }
-    }>(`/api/payment/status/${orderNo}`)
+    }>(`/api/payment/status/${encodeURIComponent(orderNo)}`, { signal })
+  },
+
+  getUpgradePreview(targetPlanId: string) {
+    return request<UpgradePreviewResponse>(
+      `/api/payment/upgrade-preview?targetPlanId=${encodeURIComponent(targetPlanId)}`,
+    )
   },
 
   getEligibility() {

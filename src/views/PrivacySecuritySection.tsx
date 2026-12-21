@@ -2,33 +2,49 @@ import styles from './privacySecuritySection.module.css'
 
 const ITEMS = [
   {
-    icon: '🔒',
+    icon: (
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <path d="M9 12l2 2 4-4" />
+      </svg>
+    ),
     iconClass: styles.iconShield,
-    title: '数据隐私保护',
-    desc: '本服务器仅保存用户账号信息，不保存任何用户上传的文档以及个人信息。本地优先原则。音频、截图等文件本地存储。支持隐私模式限制数据使用范围。',
+    title: '知识卡片按需保存',
+    desc: '导入 Markdown、预览公式和生成本地卡片都在浏览器完成。只有确认保存到云端，才将名称与内容上传到账号。',
   },
   {
-    icon: '🔑',
+    icon: (
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </svg>
+    ),
     iconClass: styles.iconKey,
-    title: '安全数据访问',
-    desc: '端到端加密传输，严格访问控制机制。防止未授权访问，降低数据暴露风险，全方位守护信息安全。',
+    title: '加密网关统一鉴权',
+    desc: '所有 AI 推理请求均经由 Lucencia TLS 加密服务网关安全路由与鉴权，用户设备不保存任何上游模型 API Key，降低凭证泄露风险。',
   },
   {
-    icon: '🌐',
+    icon: (
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        <line x1="2" y1="12" x2="22" y2="12" />
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+      </svg>
+    ),
     iconClass: styles.iconGlobeSeg,
-    title: '区域化部署',
-    desc: '基于账户位置的区域部署策略，数据存储隔离，满足各地数据合规要求，让数据主权得到保障。',
+    title: '清理范围可核对',
+    desc: '紧急退出会关闭客户端并清理指定临时项目。已保存的场次、导出的文件和云端卡片需在各自位置删除。',
   },
 ]
 
 export function PrivacySecuritySection() {
   return (
     <section className={styles.section}>
-      <h2 className={styles.title}>隐私与安全</h2>
-      <p className={styles.subtitle}>你的数据，由你掌控</p>
+      <h2 className={styles.title}>隐私与安全架构</h2>
+      <p className={styles.subtitle}>查看什么内容会发送，什么内容留在本机</p>
       <div className={styles.grid}>
-        {ITEMS.map((item, i) => (
-          <div key={i} className={styles.card}>
+        {ITEMS.map((item) => (
+          <div key={item.title} className={styles.card}>
             <div className={[styles.iconWrap, item.iconClass].join(' ')}>
               {item.icon}
             </div>

@@ -1,17 +1,15 @@
 import { HomeNavbar } from '../ui/HomeNavbar'
 import { HomeFooter } from '../ui/HomeFooter'
-import { Background } from '../ui/Background'
 import styles from './legalPage.module.css'
 
 export function PrivacyPage() {
   return (
     <div className={styles.page}>
-      <Background />
       <HomeNavbar />
       <header className={styles.header}>
         <div className={styles.headerBadge}>隐私政策</div>
         <h1 className={styles.title}>隐私政策</h1>
-        <p className={styles.subtitle}>最后更新日期：2026年4月21日</p>
+        <p className={styles.subtitle}>最后更新日期 2026 年 12 月 21 日</p>
       </header>
 
       <main className={styles.main}>
@@ -39,16 +37,16 @@ export function PrivacyPage() {
           </div>
           <p className={styles.text}>我们仅收集提供服务所必需的最少信息，具体包括：</p>
           <ul className={styles.list}>
-            <li><strong>账户信息：</strong>注册时提供的用户名、邮箱地址、手机号码（如适用）及加密存储的登录密码</li>
-            <li><strong>服务用量数据：</strong>API 调用次数、Token 消耗量、功能使用频率等匿名统计数据，用于计费和服务优化</li>
+            <li><strong>账户信息</strong>包括用户名、邮箱和经哈希处理的登录密码。</li>
+            <li><strong>服务用量</strong>包括关联账号的请求号、时间、模型、调用类型、用量、点数和处理结果，用于计费、限流和核对异常。</li>
             <li><strong>设备信息：</strong>操作系统类型及版本、应用版本号，仅用于兼容性适配和问题排查</li>
             <li><strong>支付信息：</strong>订单号、支付金额、支付时间等交易记录（支付操作由第三方支付平台处理，我们不存储银行卡号或支付密码）</li>
           </ul>
 
           <div className={styles.highlightBox}>
-            <p className={styles.highlightTitle}>🔒 核心隐私承诺</p>
-            <p className={styles.text}><strong>我们的服务器仅保留账户信息和服务用量数据。</strong>我们<strong>不存储</strong>任何用户的对话记录、语音转写内容、截图图像、OCR 识别结果、AI 问答内容或上传的任何文件。</p>
-            <p className={styles.text}>所有 AI 交互内容（包括语音输入、屏幕截图、文字对话等）均在您的本地设备上处理或直接发送至第三方 AI 模型提供商。这些内容<strong>不经过我们的服务器中转，不被我们记录或存储</strong>。</p>
+            <p className={styles.highlightTitle}>核心隐私承诺</p>
+            <p className={styles.text}><strong>使用在线功能时</strong>，所选文字、音频、截图或资料会经网关发送到相应模型服务商用于处理。请在获得许可后再录音或发送资料。用量明细不包含这些正文。</p>
+            <p className={styles.text}><strong>官网知识卡片</strong>的导入、草稿和公式预览在本机浏览器完成。确认保存到云端后，我们在账号下保存名称、正文、版本号和时间，供跨设备查看。后续修改仍需手动确认。可在云端列表逐条删除。</p>
           </div>
         </section>
 
@@ -85,10 +83,10 @@ export function PrivacyPage() {
           <ul className={styles.list}>
             <li><strong>传输加密：</strong>所有网络通信均采用 TLS 加密协议，防止数据在传输过程中被窃取或篡改</li>
             <li><strong>密码安全：</strong>用户密码使用 bcrypt 算法进行单向哈希处理后存储，即使数据库泄露也无法还原明文密码</li>
-            <li><strong>密钥加密：</strong>API Key 和 License Key 在客户端使用系统级安全存储（如 macOS Keychain、Windows Credential Manager）加密保存</li>
+            <li><strong>登录凭据</strong>由官网的 HttpOnly Cookie 或桌面系统提供的安全存储保护。桌面无法安全保存时仅在本次运行中使用。</li>
             <li><strong>服务器安全：</strong>服务器部署于经认证的云计算数据中心，具备完善的物理安全和网络安全防护措施</li>
             <li><strong>访问控制：</strong>严格限制内部人员对用户数据的访问权限，遵循最小权限原则</li>
-            <li><strong>本地数据：</strong>客户端本地存储的配置数据（如 License Key）使用 Electron safeStorage API 加密，跟随操作系统密钥保护</li>
+            <li><strong>本地数据</strong>包括浏览器草稿、已选保留的桌面记录和导出文件。请在共用设备上分别清理这些内容，退出登录不会删除它们。</li>
           </ul>
         </section>
 
@@ -105,7 +103,7 @@ export function PrivacyPage() {
             <li><strong>账户信息：</strong>在您的账户存续期间持续保留，账户注销后将在 30 个自然日内删除</li>
             <li><strong>用量数据：</strong>保留至相关计费周期结束后 90 天，之后匿名化处理或删除</li>
             <li><strong>交易记录：</strong>根据《电子商务法》和税务法规要求，保留不少于 3 年</li>
-            <li><strong>对话内容：</strong>不适用 — 我们不收集、不存储任何对话内容</li>
+            <li><strong>可选使用统计</strong>默认关闭。开启后收集任务类型、步骤、耗时、是否为演示、请求号及失败类别，登录时可关联账号。保留 90 天，可在工作台或客户端分别关闭。统计事件不包含正文、文件名和剪贴板内容。</li>
           </ul>
         </section>
 
@@ -141,8 +139,8 @@ export function PrivacyPage() {
             <div className={styles.sectionLine} />
           </div>
           <ul className={styles.list}>
-            <li>LUCENCIA 桌面客户端<strong>不使用</strong>任何 Cookie 或第三方追踪技术</li>
-            <li>官方网站仅使用必要的会话 Cookie（Session Cookie）用于维持登录状态，不使用任何第三方分析或广告 Cookie</li>
+            <li>桌面客户端和官网可分别选择是否提供使用统计。关闭后停止发送新统计事件。</li>
+            <li>官方网站使用登录 Cookie 维持会话。浏览器本地存储保留草稿和偏好，标签页的会话存储可暂存未确认的卡片，供重新登录后继续编辑。</li>
             <li>我们<strong>不与</strong>任何第三方广告网络、数据经纪商或分析服务共享用户数据</li>
             <li>我们不进行跨站追踪或用户行为画像</li>
           </ul>
@@ -164,7 +162,7 @@ export function PrivacyPage() {
             <li><strong>阿里云语音识别（Qwen-ASR）</strong> — 实时语音转文字</li>
             <li><strong>其他可选模型</strong> — 根据用户配置，可能使用 OpenRouter 等第三方模型服务</li>
           </ul>
-          <p className={styles.text}>当您使用 AI 功能时，相关输入内容（如语音、截图、文字）将由客户端<strong>直接发送至</strong>上述第三方模型服务商处理，<strong>不经过我们的服务器</strong>。这些第三方服务受其各自隐私政策约束，我们建议您查阅其相关政策。</p>
+          <p className={styles.text}>模型服务商按各自政策处理输入内容。使用前请核对资料范围。若把生成结果保存为云端卡片，可通过卡片列表管理和删除。</p>
           <p className={styles.text}>支付服务由第三方支付平台提供（如支付宝），支付过程中的信息由支付平台独立处理，我们仅接收支付结果通知。</p>
         </section>
 

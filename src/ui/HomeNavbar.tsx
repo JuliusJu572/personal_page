@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '../lib/authContext'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { useAuth } from '../lib/useAuth'
+import { LucenciaBrandLockup } from './LucenciaBrandMark'
 import styles from './homeNavbar.module.css'
 
 export function HomeNavbar({ minimal = false }: { minimal?: boolean } = {}) {
@@ -10,32 +11,51 @@ export function HomeNavbar({ minimal = false }: { minimal?: boolean } = {}) {
   const navigate = useNavigate()
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 50)
+    const onScroll = () => setScrolled(window.scrollY > 40)
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
   const handleLogoClick = () => {
-    navigate('/lucencia')
-    window.scrollTo(0, 0)
+    setMenuOpen(false)
+    navigate('/')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const handleLogout = () => {
-    logout()
+  const handleLogout = async () => {
+    try {
+      await logout()
+    } catch {
+      window.alert('退出登录尚未确认，请检查网络后重试。')
+      return
+    }
+    setMenuOpen(false)
     navigate('/login', { replace: true })
   }
 
+  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+    [styles.navLink, isActive ? styles.navLinkActive : undefined].filter(Boolean).join(' ')
+
   return (
     <>
-      <nav className={[styles.navbar, scrolled ? styles.navbarScrolled : undefined].filter(Boolean).join(' ')}>
+      <nav
+        className={[styles.navbar, scrolled ? styles.navbarScrolled : undefined].filter(Boolean).join(' ')}
+        aria-label="主导航"
+      >
         <div className={styles.left}>
-          <button className={styles.logo} onClick={handleLogoClick} aria-label="回到顶部">
-            <img className={styles.logoImg} src="/lucencia-logo.png" alt="LUCENCIA" />
+          <button type="button" className={styles.logo} onClick={handleLogoClick} aria-label="返回首页">
+            <LucenciaBrandLockup size="sm" />
           </button>
-          <div className={styles.navLinks}>
-            <Link to="/pricing" className={styles.navLink}>定价</Link>
-            <Link to="/guide" className={styles.navLink}>使用说明</Link>
-          </div>
+          {!minimal && (
+            <div className={styles.navLinks}>
+              <NavLink to="/features" className={navLinkClass}>核心功能</NavLink>
+              <NavLink to="/pricing" className={navLinkClass}>定价</NavLink>
+              <NavLink to="/guide" className={navLinkClass}>使用说明</NavLink>
+              {user && (
+                <NavLink to="/knowledge-cards" className={navLinkClass}>知识卡片</NavLink>
+              )}
+            </div>
+          )}
         </div>
 
         <div className={styles.right}>
@@ -46,7 +66,7 @@ export function HomeNavbar({ minimal = false }: { minimal?: boolean } = {}) {
               <button type="button" className={styles.logoutBtn} onClick={handleLogout}>退出</button>
             </div>
           ) : (
-            <Link to="/login" className={styles.loginBtnSolid}>登录</Link>
+            <Link to="/login" className={styles.loginBtn}>登录</Link>
           )}
 
           {!minimal && (
@@ -54,7 +74,8 @@ export function HomeNavbar({ minimal = false }: { minimal?: boolean } = {}) {
               type="button"
               className={styles.mobileToggle}
               onClick={() => setMenuOpen(!menuOpen)}
-              aria-label="菜单"
+              aria-label={menuOpen ? '关闭菜单' : '打开菜单'}
+              aria-expanded={menuOpen}
             >
               {menuOpen ? '✕' : '☰'}
             </button>
@@ -64,13 +85,17 @@ export function HomeNavbar({ minimal = false }: { minimal?: boolean } = {}) {
 
       {!minimal && (
         <div className={[styles.mobileMenu, menuOpen ? styles.mobileMenuOpen : undefined].filter(Boolean).join(' ')}>
+          <Link to="/features" className={styles.mobileMenuLink} onClick={() => setMenuOpen(false)}>核心功能</Link>
           <Link to="/pricing" className={styles.mobileMenuLink} onClick={() => setMenuOpen(false)}>定价</Link>
           <Link to="/guide" className={styles.mobileMenuLink} onClick={() => setMenuOpen(false)}>使用说明</Link>
           <Link to="/download" className={styles.mobileMenuLink} onClick={() => setMenuOpen(false)}>下载客户端</Link>
           {user ? (
             <>
-              <Link to="/dashboard" className={styles.mobileMenuLink} onClick={() => setMenuOpen(false)}>{user.username || '工作台'}</Link>
-              <button type="button" className={styles.logoutBtn} onClick={() => { handleLogout(); setMenuOpen(false) }}>退出</button>
+              <Link to="/knowledge-cards" className={styles.mobileMenuLink} onClick={() => setMenuOpen(false)}>知识卡片</Link>
+              <Link to="/dashboard" className={styles.mobileMenuLink} onClick={() => setMenuOpen(false)}>
+                工作台 · {user.username}
+              </Link>
+              <button type="button" className={styles.mobileLogoutBtn} onClick={handleLogout}>退出登录</button>
             </>
           ) : (
             <Link to="/login" className={styles.mobileMenuLink} onClick={() => setMenuOpen(false)}>登录</Link>

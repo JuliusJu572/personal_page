@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { Container } from '../ui/Container'
 import { Card } from '../ui/Card'
 import styles from './brandStoryPage.module.css'
@@ -74,12 +75,12 @@ export function BrandStoryPage() {
             <div className={styles.valueItem}>
               <div className={styles.valueIcon}>🎯</div>
               <h3 className={styles.valueTitle}>精准</h3>
-              <p className={styles.valueText}>毫秒级响应，高精度识别，确保信息传递的准确性</p>
+              <p className={styles.valueText}>按来源和时间整理发言，便于核实关键信息</p>
             </div>
             <div className={styles.valueItem}>
               <div className={styles.valueIcon}>🔒</div>
               <h3 className={styles.valueTitle}>安全</h3>
-              <p className={styles.valueText}>企业级数据保护，所有处理仅在本地进行，保障商业机密</p>
+              <p className={styles.valueText}>AI 请求通过加密服务网关安全路由，设备不存储上游 API Key，会话语音与屏幕内容不在服务器持久化留存</p>
             </div>
             <div className={styles.valueItem}>
               <div className={styles.valueIcon}>🚀</div>
@@ -89,7 +90,7 @@ export function BrandStoryPage() {
             <div className={styles.valueItem}>
               <div className={styles.valueIcon}>🤝</div>
               <h3 className={styles.valueTitle}>包容</h3>
-              <p className={styles.valueText}>支持 50+ 语种，让每个团队成员都能平等参与</p>
+              <p className={styles.valueText}>支持多语种转写，帮助团队跨语言沟通</p>
             </div>
           </div>
         </div>
@@ -108,7 +109,7 @@ export function BrandStoryPage() {
             <Card className={styles.techCard}>
               <h3 className={styles.techTitle}>实时处理</h3>
               <p className={styles.techText}>
-                毫秒级延迟的实时转写，让您几乎感觉不到信息处理的过程。
+                重点片段可反复查看，便于核实发言和跟进待办。
               </p>
             </Card>
             <Card className={styles.techCard}>
@@ -128,12 +129,12 @@ export function BrandStoryPage() {
             加入全球数千家企业的行列，体验智能辅助的力量。
           </p>
           <div className={styles.ctaButtons}>
-            <a href="/lucencia" className={styles.ctaPrimary}>
-              了解更多
-            </a>
-            <a href="/guide" className={styles.ctaSecondary}>
+            <Link to="/download" className={styles.ctaPrimary}>
+              下载客户端
+            </Link>
+            <Link to="/guide" className={styles.ctaSecondary}>
               查看使用指南
-            </a>
+            </Link>
           </div>
         </div>
       </section>

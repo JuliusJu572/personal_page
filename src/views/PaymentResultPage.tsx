@@ -1,163 +1,87 @@
-import { useState, useEffect, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { Container } from '../ui/Container'
 import { Button } from '../ui/Button'
 import { HomeNavbar } from '../ui/HomeNavbar'
 import { HomeFooter } from '../ui/HomeFooter'
-import { api } from '../lib/api'
+import { useAuth } from '../lib/useAuth'
+import { planNames, statusNames, watchOrder } from '../lib/payment'
+import { withRedirect } from '../lib/redirect'
 import styles from './paymentResultPage.module.css'
 
-type OrderStatus = 'loading' | 'paid' | 'pending' | 'timeout' | 'error'
-
-const planNameMap: Record<string, string> = {
-  normal: '普通版月包',
-  advanced: '进阶版月包',
-  premium: '高级版月包',
-  'onetime-normal': '普通版单次',
-  'onetime-advanced': '进阶版单次',
-  'onetime-premium': '高级版单次',
+const detail: Record<string, string> = {
+  pending: '正在与支付宝同步，确认后会自动更新。已付款请勿重复支付。',
+  timeout: '暂未收到最终结果。已付款请勿重复支付，可稍后在工作台查看。',
+  offline: '当前网络或支付平台不可用，请保留订单号后重试。',
+  login: '请使用下单的账号登录。返回后会继续查询这笔订单。',
+  missing: '当前账号下没有这笔订单，请核对账号和订单号。',
+  invalid: '请从工作台的最近订单打开支付详情。',
+  conflict: '支付信息存在差异，请凭订单号联系客服核对。',
+  expired: '请勿继续支付此订单。如果已经付款，请保留交易凭证并联系客服。',
+  refunded: '退款已处理，到账进度可在原支付渠道查看。',
+  refunding: '请稍后再查看，重复查询不会再次申请退款。',
+  cancelled: '订单已关闭。如需购买，请重新选择套餐。',
+  unknown: '请保留订单号，并稍后在工作台查看。',
 }
 
 export function PaymentResultPage() {
-  const [searchParams] = useSearchParams()
+  const [params] = useSearchParams()
+  const orderNo = params.get('orderNo') || params.get('out_trade_no') || ''
+  return <OrderResult orderNo={orderNo} key={orderNo} />
+}
+
+function OrderResult({ orderNo }: { orderNo: string }) {
   const navigate = useNavigate()
-  // Alipay redirects with out_trade_no; our own return route uses orderNo
-  const orderNo = searchParams.get('orderNo') || searchParams.get('out_trade_no') || ''
-  const [status, setStatus] = useState<OrderStatus>('loading')
-  const [planName, setPlanName] = useState('')
-  const [amount, setAmount] = useState('')
-  const [order, setOrder] = useState<{ billing_type?: string } | null>(null)
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const { refresh } = useAuth()
+  const valid = /^[\w-]{1,60}$/.test(orderNo)
+  const [status, setStatus] = useState(valid ? 'loading' : 'invalid')
+  const [summary, setSummary] = useState('')
+  const [single, setSingle] = useState(false)
+  const [retry, setRetry] = useState(0)
 
   useEffect(() => {
-    if (!orderNo) {
-      setStatus('error')
-      return
-    }
-
-    let attempts = 0
-    const maxAttempts = 60
-
-    const poll = async () => {
-      try {
-        const data = await api.getPaymentStatus(orderNo)
-        const order = data.order
-        setPlanName(planNameMap[order.plan_id] || order.plan_id)
-        setAmount(`¥${order.amount}`)
-        setOrder(order)
-
-        if (order.status === 'paid') {
-          setStatus('paid')
-          if (pollRef.current) clearInterval(pollRef.current)
-        } else {
-          setStatus('pending')
-          attempts++
-          if (attempts >= maxAttempts && pollRef.current) {
-            clearInterval(pollRef.current)
-            setStatus('timeout')
-          }
-        }
-      } catch {
-        if (attempts === 0) {
-          setStatus('error')
-          if (pollRef.current) clearInterval(pollRef.current)
-        }
-        attempts++
+    if (!valid) return
+    return watchOrder(orderNo, (state, order) => {
+      setStatus(state)
+      if (order) {
+        setSummary(`${planNames[order.plan_id] || order.plan_id} · ¥${order.amount}`)
+        setSingle(order.billing_type === 'one_time')
       }
-    }
+      if (state === 'paid') void refresh()
+    })
+  }, [orderNo, valid, retry, refresh])
 
-    poll()
-    pollRef.current = setInterval(poll, 3000)
-
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current)
-    }
-  }, [orderNo])
-
+  const paid = status === 'paid'
+  const waiting = status === 'pending' || status === 'loading'
+  const showRetry = ['offline', 'timeout', 'refunding', 'unknown'].includes(status)
   return (
     <div className={styles.pageShell}>
       <HomeNavbar />
       <Container className={styles.page}>
         <div className={styles.resultCard}>
-          {status === 'loading' && (
-            <div className={styles.statusBlock}>
-              <div className={styles.spinner} />
-              <h2 className={styles.statusTitle}>查询支付结果</h2>
+          <div className={styles.statusBlock} aria-live="polite">
+            {waiting ? <div className={styles.spinner} /> : (
+              <div className={paid ? styles.successIcon : styles.pendingIcon}>{paid ? '✓' : 'i'}</div>
+            )}
+            <h1 className={styles.statusTitle}>{statusNames[status]}</h1>
+            {summary && <p className={styles.planInfo}>{summary}</p>}
+            <p className={styles.statusDesc}>
+              {paid ? single ? '单次券已到账。请在客户端完成设备测试，确认激活后才开始计时。'
+                : '套餐已开通，请在工作台查看权益和下次重置时间。' : detail[status]}
+            </p>
+            {valid && <span className={styles.orderNo}>{orderNo}</span>}
+            <div className={styles.actions}>
+              {status === 'login' && (
+                <Button onClick={() => navigate(withRedirect('/login', '/payment/result?orderNo=' + encodeURIComponent(orderNo)))}>
+                  登录并继续查询
+                </Button>
+              )}
+              {showRetry && <Button onClick={() => { setStatus('loading'); setRetry(value => value + 1) }}>重新查询</Button>}
+              {paid && single && <Button onClick={() => navigate('/download')}>前往客户端下载</Button>}
+              {['cancelled', 'expired'].includes(status) && <Button onClick={() => navigate('/pricing')}>重新选择套餐</Button>}
+              {status !== 'login' && <Button variant="secondary" onClick={() => navigate('/dashboard')}>进入工作台</Button>}
             </div>
-          )}
-
-          {status === 'pending' && (
-            <div className={styles.statusBlock}>
-              <div className={styles.pendingIcon}>⏳</div>
-              <h2 className={styles.statusTitle}>等待支付确认</h2>
-              <p className={styles.statusDesc}>
-                已完成支付？系统正在与支付宝同步，请稍候...
-              </p>
-              <span className={styles.orderNo}>{orderNo}</span>
-              <div className={styles.actions}>
-                <Button variant="secondary" onClick={() => navigate('/dashboard')}>
-                  先去控制台看看
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {status === 'paid' && (
-            <div className={styles.statusBlock}>
-              <div className={styles.successIcon}>✓</div>
-              <h2 className={styles.statusTitle}>支付成功</h2>
-              <p className={styles.planInfo}>
-                {planName} · {amount}
-              </p>
-              <p className={styles.statusDesc}>
-                {order?.billing_type === 'one_time'
-                  ? '套餐购买成功！请在客户端中激活会话后开始使用 🎉'
-                  : '套餐已自动开通，祝你使用愉快 🎉'}
-              </p>
-              <div className={styles.actions}>
-                <Button variant="primary" onClick={() => navigate('/dashboard')}>
-                  进入控制台
-                </Button>
-                <Button variant="secondary" onClick={() => navigate('/pricing')}>
-                  返回定价页
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {status === 'timeout' && (
-            <div className={styles.statusBlock}>
-              <div className={styles.pendingIcon}>⏰</div>
-              <h2 className={styles.statusTitle}>支付确认超时</h2>
-              <p className={styles.statusDesc}>
-                如果您已完成支付，请刷新页面重试或联系客服
-              </p>
-              <span className={styles.orderNo}>{orderNo}</span>
-              <div className={styles.actions}>
-                <Button variant="primary" onClick={() => window.location.reload()}>
-                  刷新页面
-                </Button>
-                <Button variant="secondary" onClick={() => navigate('/dashboard')}>
-                  进入控制台
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {status === 'error' && (
-            <div className={styles.statusBlock}>
-              <div className={styles.errorIcon}>✗</div>
-              <h2 className={styles.statusTitle}>查询失败</h2>
-              <p className={styles.statusDesc}>
-                {orderNo ? `未找到订单 ${orderNo}，请确认已登录` : '缺少订单号参数'}
-              </p>
-              <div className={styles.actions}>
-                <Button variant="secondary" onClick={() => navigate('/pricing')}>
-                  返回定价页
-                </Button>
-              </div>
-            </div>
-          )}
+          </div>
         </div>
       </Container>
       <HomeFooter />

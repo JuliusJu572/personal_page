@@ -1,8 +1,8 @@
 .section {
   position: relative;
-  padding: var(--spacing-5xl) var(--spacing-4xl);
+  padding: var(--spacing-6xl) var(--spacing-4xl);
   overflow: hidden;
-  background: #000;
+  background: transparent;
 }
 
 .bgGlow {
@@ -10,17 +10,22 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 600px;
-  height: 300px;
+  width: 640px;
+  height: 320px;
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(0,114,227,0.08) 0%, rgba(90,200,250,0.04) 40%, transparent 70%);
+  background: radial-gradient(
+    ellipse,
+    rgba(var(--color-accent-primary-rgb), 0.14) 0%,
+    rgba(var(--color-accent-secondary-rgb), 0.06) 45%,
+    transparent 70%
+  );
   pointer-events: none;
 }
 
 .inner {
   position: relative;
   z-index: 1;
-  max-width: 640px;
+  max-width: 680px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -32,22 +37,23 @@
 .title {
   font-size: clamp(26px, 3vw, 38px);
   font-weight: 800;
-  color: #fff;
+  color: var(--color-text-primary);
   margin: 0;
   letter-spacing: -0.02em;
 }
 
 .subtitle {
-  font-size: 15px;
-  color: rgba(255, 255, 255, 0.45);
+  font-size: 13px;
+  color: var(--color-accent-secondary);
   margin: 0;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
+  font-weight: 600;
 }
 
 .desc {
-  font-size: 16px;
-  color: rgba(255, 255, 255, 0.5);
+  font-size: 15.5px;
+  color: var(--color-text-secondary);
   line-height: 1.7;
   margin: 0 auto;
   max-width: 520px;
@@ -65,48 +71,49 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 14px 40px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #003d99 0%, #0052cc 50%, #0071e3 100%);
+  padding: 13px 36px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, #3B66F5 0%, var(--color-accent-primary) 55%, #0EA5E9 100%);
   color: #fff;
   font-size: 15px;
-  font-weight: 650;
-  letter-spacing: 0.03em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   cursor: pointer;
-  border: 1px solid rgba(0, 150, 255, 0.3);
-  transition: all 0.28s ease;
+  border: 1px solid rgba(var(--color-accent-secondary-rgb), 0.35);
+  transition: all 0.25s ease;
   white-space: nowrap;
+  text-decoration: none;
+  box-shadow: 0 6px 24px rgba(var(--color-accent-primary-rgb), 0.32);
 }
 
 .primaryBtn:hover {
-  background: linear-gradient(135deg, #0052cc 0%, #0071e3 50%, #3399ff 100%);
-  transform: scale(1.05) translateY(-1px);
-  box-shadow: 0 6px 30px rgba(0, 82, 204, 0.45), 0 0 48px rgba(0, 113, 227, 0.15);
-  border-color: rgba(0, 150, 255, 0.5);
+  color: #fff;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 32px rgba(var(--color-accent-primary-rgb), 0.48);
+  border-color: rgba(var(--color-accent-secondary-rgb), 0.6);
 }
 
 .secondaryBtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 14px 36px;
-  border-radius: 999px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.7);
+  padding: 13px 32px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--color-text-primary);
   font-size: 15px;
   font-weight: 500;
-  letter-spacing: 0.01em;
   cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  transition: all 0.25s ease;
+  border: 1px solid var(--color-border-medium);
+  transition: all 0.22s ease;
   white-space: nowrap;
   text-decoration: none;
 }
 
 .secondaryBtn:hover {
   color: #fff;
-  border-color: rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--color-border-strong);
+  background: rgba(255, 255, 255, 0.09);
 }
 
 .stats {
@@ -125,23 +132,23 @@
 }
 
 .statValue {
-  font-size: 24px;
-  font-weight: 750;
-  color: #fff;
-  font-family: 'Orbitron', monospace;
-  letter-spacing: 0.02em;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  font-family: var(--font-family-base);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
 .statLabel {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.3);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  color: var(--color-text-tertiary);
+  letter-spacing: 0.06em;
 }
 
 @media (max-width: 768px) {
   .section {
-    padding: var(--spacing-3xl) var(--spacing-lg);
+    padding: var(--spacing-4xl) var(--spacing-lg);
   }
 
   .stats {

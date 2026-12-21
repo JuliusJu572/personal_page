@@ -4,6 +4,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 const workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const apiTarget = process.env.VITE_API_PROXY_TARGET || 'http://localhost:8787'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -11,6 +12,16 @@ export default defineConfig({
   server: {
     fs: {
       allow: [workspaceRoot],
+    },
+    proxy: {
+      '/auth': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
+      '/api': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
     },
   },
 })

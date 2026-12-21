@@ -1,7 +1,7 @@
 .page {
   position: relative;
   min-height: 100vh;
-  background: #000;
+  background: transparent;
 }
 
 .main {
@@ -199,4 +199,35 @@
   .card {
     padding: 34px 24px;
   }
+}
+
+.passwordWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.passwordInput {
+  padding-right: 44px;
+}
+
+.passwordToggle {
+  position: absolute;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  border-radius: 8px;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.passwordToggle:hover {
+  color: var(--color-text-primary);
+  background: rgba(255, 255, 255, 0.08);
 }

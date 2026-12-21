@@ -1,8 +1,15 @@
-import { useState } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { Link } from 'react-router-dom'
 import { HomeNavbar } from '../ui/HomeNavbar'
 import { HomeFooter } from '../ui/HomeFooter'
-import { Background } from '../ui/Background'
+import { detectClientOs, type ClientOs } from '../lib/os'
 import styles from './guidePage.module.css'
+
+interface ZoomImageState {
+  src: string
+  alt: string
+  caption: string
+}
 
 function Section({ id, title, icon, children }: { id?: string; title: string; icon?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -17,10 +24,27 @@ function Section({ id, title, icon, children }: { id?: string; title: string; ic
   )
 }
 
-function SubSection({ title, children }: { title: string; children: React.ReactNode }) {
+function SubSection({
+  id,
+  title,
+  badge,
+  badgePro,
+  children,
+}: {
+  id?: string
+  title: string
+  badge?: string
+  badgePro?: boolean
+  children: React.ReactNode
+}) {
   return (
-    <div className={styles.subSection}>
-      <h3 className={styles.h3}>{title}</h3>
+    <div className={styles.subSection} id={id}>
+      <div className={styles.subSectionHeader}>
+        <h3 className={styles.h3}>{title}</h3>
+        {badge && (
+          <span className={`${styles.tierTag} ${badgePro ? styles.tierTagPro : ''}`}>{badge}</span>
+        )}
+      </div>
       {children}
     </div>
   )
@@ -46,11 +70,36 @@ function Warn({ children }: { children: React.ReactNode }) {
   return <div className={styles.warn}>{children}</div>
 }
 
-function GuideFigure({ src, alt, caption }: { src: string; alt: string; caption: string }) {
+function GuideFigure({
+  src,
+  alt,
+  caption,
+  onZoom,
+}: {
+  src: string
+  alt: string
+  caption: string
+  onZoom: (img: ZoomImageState, origin: HTMLElement) => void
+}) {
   return (
-    <figure className={styles.guideFigure}>
+    <figure
+      className={`${styles.guideFigure} ${styles.guideFigureClickable}`}
+      onClick={e => onZoom({ src, alt, caption }, e.currentTarget)}
+      role="button"
+      tabIndex={0}
+      aria-label={`查看大图：${caption}`}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onZoom({ src, alt, caption }, e.currentTarget)
+        }
+      }}
+    >
       <img className={styles.guideImage} src={src} alt={alt} loading="lazy" />
-      <figcaption className={styles.guideCaption}>{caption}</figcaption>
+      <figcaption className={styles.guideCaption}>
+        <span>{caption}</span>
+        <span className={styles.zoomHint}>点击查看大图 ↗</span>
+      </figcaption>
     </figure>
   )
 }
@@ -63,458 +112,431 @@ function PermCard({ title, lines }: { title: string; lines: string[] }) {
   return (
     <div className={styles.permCard}>
       <strong>{title}</strong>
-      {lines.map((l, i) => <p key={i} className={styles.permText}>{l}</p>)}
+      {lines.map((l, i) => (
+        <p key={i} className={styles.permText}>{l}</p>
+      ))}
     </div>
   )
 }
 
 const tocItems = [
-  { id: 'features', label: '核心功能', icon: '⚡' },
-  { id: 'install', label: '安装说明', icon: '📦' },
-  { id: 'usage', label: '使用说明', icon: '🖥️' },
-  { id: 'shortcuts', label: '快捷键总览', icon: '⌨️' },
-  { id: 'settings', label: '重要设置', icon: '⚙️' },
-  { id: 'ending', label: '结语', icon: '🚀' },
+  { id: 'task-review', label: '第一次使用' },
+  { id: 'install', label: '安装与权限' },
+  { id: 'quickstart', label: '会前准备与资料' },
+  { id: 'voice-continuous', label: '收音、选段与标记' },
+  { id: 'ocr-clipboard', label: '截图、OCR 与粘贴' },
+  { id: 'thinking-reading', label: '模型与追问' },
+  { id: 'review-cards', label: '复盘与卡片' },
+  { id: 'stealth-palette', label: '指令与窗口控制' },
+  { id: 'shortcuts', label: '快捷键总览' },
+  { id: 'faq', label: '常见问题与额度' },
+]
+
+const shortcuts = [
+  ['打开指令面板', '搜索当前页面提供的操作', 'P'],
+  ['截屏并预览', '发送后由视觉模型分析图片', 'Enter'],
+  ['OCR 识别文字', '发送后先识别文字，再由文字模型作答', ';'],
+  ['粘贴文字或图片', '在输入框粘贴并核对内容', 'V'],
+  ['快捷录系统音', '再次按下时停止并提交已完成的转写', 'L'],
+  ['快捷录麦克风', '录入口述问题，再次按下停止并提交', 'K'],
+  ['清空快捷录音文字', '清空待发送文字，保留连续时间线', 'Shift+L'],
+  ['切换模型预设', '可用预设由当前账号和模型决定', 'I'],
+  ['隐藏或恢复', '隐藏窗口后收音会继续', '\\'],
+  ['点击穿透', '切换鼠标操作下层窗口的方式', 'M'],
+  ['调整大小', '切换窗口边框拉伸模式', 'D'],
+  ['移动窗口', '上下左右微调窗口位置', '方向键'],
+  ['切换回答', '查看上一条或下一条完整回答', '[ / ]'],
+  ['滚动回答', '向上或向下滚动回答区', 'Shift+↑ / ↓'],
+  ['清空本场问答', '清除当前对话上下文，保留转写', "'"],
+  ['紧急退出', '关闭会话并退出，已保存的记录和文件会保留', 'Shift+E'],
 ]
 
 export function GuidePage() {
-  const [activeToc, setActiveToc] = useState('')
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<typeof tocItems>([])
+  function search(value: string) {
+    setQuery(value)
+    const key = value.trim().toLowerCase()
+    setResults(!key ? [] : tocItems.filter(({ id, label }) =>
+      (label + (document.getElementById(id)?.textContent ?? '')).toLowerCase().includes(key)))
+  }
+  const [activeToc, setActiveToc] = useState<string>('task-review')
+  const [shortcutOs, setShortcutOs] = useState<ClientOs>(() => detectClientOs() ?? 'windows')
+  const [zoomImage, setZoomImage] = useState<ZoomImageState | null>(null)
+  const lightbox = useRef<HTMLDialogElement>(null)
+  const trigger = useRef<HTMLElement | null>(null)
+  const figure = (name: string, alt: string, caption: string) => (
+    <GuideFigure src={`/guide-images/v61/${name}.png`} alt={alt} caption={caption} onZoom={(image, origin) => {
+      trigger.current = origin
+      setZoomImage(image)
+    }} />
+  )
+  const modKey = shortcutOs === 'mac' ? 'Cmd' : 'Ctrl'
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const sections = tocItems
+      .map((item) => document.getElementById(item.id))
+      .filter((el): el is HTMLElement => el !== null)
+    if (sections.length === 0) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+        if (visible[0]?.target.id) {
+          setActiveToc(visible[0].target.id)
+        }
+      },
+      { rootMargin: '-96px 0px -60% 0px', threshold: 0.05 },
+    )
+
+    sections.forEach((el) => observer.observe(el))
+    return () => observer.disconnect()
+  }, [])
+
+  useLayoutEffect(() => {
+    const dialog = lightbox.current
+    if (!dialog || !zoomImage) {
+      trigger.current?.focus({ preventScroll: true })
+      trigger.current = null
+      return
+    }
+    const old = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    dialog.showModal()
+    return () => {
+      dialog.close()
+      document.body.style.overflow = old
+    }
+  }, [zoomImage])
 
   return (
     <div className={styles.page}>
-      <Background />
       <HomeNavbar />
       <header className={styles.header}>
-        <div className={styles.headerBadge}>使用指南</div>
-        <h1 className={styles.title}>LUCENCIA 使用说明</h1>
-        <p className={styles.subtitle}>从安装到上手，一站式完整指南</p>
+        <div className={styles.headerBadge}>Windows · macOS 图文教程</div>
+        <h1 className={styles.title}>Lucencia 完整使用手册</h1>
+        <p className={styles.subtitle}>
+          适用于 6.1.0。选择你的系统，查看对应快捷键和操作步骤。截图使用示例账号与模拟资料。
+        </p>
+        <div className={styles.headerControls}>
+          <span className={styles.headerOsLabel}>显示快捷键</span>
+          <div className={styles.osToggle} role="group" aria-label="切换本页快捷键操作系统">
+            <button
+              type="button"
+              aria-pressed={shortcutOs === 'mac'}
+              className={`${styles.osBtn} ${shortcutOs === 'mac' ? styles.osBtnActive : ''}`}
+              onClick={() => setShortcutOs('mac')}
+            >
+              macOS (Cmd)
+            </button>
+            <button
+              type="button"
+              aria-pressed={shortcutOs === 'windows'}
+              className={`${styles.osBtn} ${shortcutOs === 'windows' ? styles.osBtnActive : ''}`}
+              onClick={() => setShortcutOs('windows')}
+            >
+              Windows (Ctrl)
+            </button>
+          </div>
+        </div>
       </header>
 
-      <nav className={styles.toc}>
-        <div className={styles.tocTitle}>快速导航</div>
-        {tocItems.map(item => (
-          <a
-            key={item.id}
-            className={`${styles.tocLink} ${activeToc === item.id ? styles.tocActive : ''}`}
-            href={`#${item.id}`}
-            onClick={() => setActiveToc(item.id)}
+      <div className={styles.contentLayout}>
+        <main className={styles.main}>
+          <div role="search" className={styles.search}>
+            <input type="search" placeholder="查找功能、快捷键或问题" aria-label="搜索使用手册"
+              value={query} onChange={e => search(e.target.value)} />
+            {query.trim() && <div aria-live="polite">
+              {results.length ? results.map(item => <a key={item.id} href={'#' + item.id}>{item.label}</a>)
+                : '没有匹配的章节，请尝试“收音”“卡片”或“额度”。'}
+            </div>}
+          </div>
+          <div className={styles.quickFlowGrid} aria-label="常用任务">
+            {[
+              ['task-review', '第一次使用', '用样例练习选段和复盘'],
+              ['quickstart', '会前准备', '选择收音方式，核对本场资料'],
+              ['voice-continuous', '会中提问', '答刚才、选段、暂停与标记'],
+              ['review-cards', '会后整理', '导出成果，预览或更新卡片'],
+            ].map(([id, title, text], index) => (
+              <a key={id} href={'#' + id} className={styles.quickFlowCard}>
+                <span className={styles.quickFlowStep}>0{index + 1}</span>
+                <span className={styles.quickFlowTitle}>{title}</span>
+                <span className={styles.quickFlowDesc}>{text}</span>
+              </a>
+            ))}
+          </div>
+
+          <Section id="task-review" title="第一场，先用本机样例">
+            <p className={styles.text}>打开客户端，选「会议」「演练」或「学习」，点「体验示例」。样例使用预设发言和回答，无需登录、收音或消耗点数。</p>
+            {figure('first-visit', '客户端首页，右边有三种任务和体验示例入口', '从首页右侧开始，试一场会议。')}
+            <Step num={1} title="看清要发送的原话">
+              <p className={styles.text}>点「答刚才」，观察面板下方的段数和时间范围。也可以单击发言选择要问的内容，再点「发送选段」。</p>
+            </Step>
+            <Step num={2} title="从回答回到原句">
+              <p className={styles.text}>点发言旁的星号标记，选「结束样例并复盘」。在成果草稿中点「回看原句」，再勾选要导出的内容。样例离开后不会出现在最近场次中。</p>
+            </Step>
+            {figure('sample', '左侧展示带星标的示例发言，右侧显示预设回答', '示例中没有开启麦克风或系统音。')}
+          </Section>
+
+          <Section id="install" title="安装、升级与权限">
+            <p className={styles.text}>先到 <Link to="/download">下载页</Link> 选择设备对应的安装包。升级前请结束会话，保存或导出需要的内容。出现系统警告时先核对来源和校验值。</p>
+            <div className={styles.permGrid}>
+              <PermCard title="Windows 10 / 11 · x64" lines={[
+                '下载 Lucencia.Setup.exe，运行安装程序。',
+                '6.1.0 的 Windows 安装包未做代码签名。如果公司设备限制安装，请联系设备管理员。',
+              ]} />
+              <PermCard title="Mac · Apple Silicon" lines={[
+                '下载 Lucencia.dmg，打开映像并将应用移到「应用程序」文件夹。',
+                '6.1.0 的 Mac 安装包已签名并公证，适用于 Apple 芯片。可以在「关于本机」中确认芯片类型。',
+              ]} />
+            </div>
+            <SubSection title="要用什么，再授权什么">
+              <p className={styles.text}>纯文字提问无需收音或屏幕权限。录自己的声音要允许麦克风。Mac 采集系统音或截图时可能需要在「系统设置 → 隐私与安全性」中允许屏幕与系统音频录制。授权后按系统提示重新打开客户端。</p>
+              <Note>在首页点「测试两路声音」，播放一段音频并对麦克风说话。分别观察两个电平。自检只在本机进行，没有在线转写或扣点。某一路失败时可以只用可用通道，或改用文字。</Note>
+            </SubSection>
+          </Section>
+
+          <Section id="quickstart" title="准备一次真实会话">
+            <Step num={1} title="登录并选任务">
+              <p className={styles.text}>点「浏览器一键快捷登录」，在浏览器确认本次授权后回到客户端。也可直接使用账号密码。会议适合整理待办，演练适合模拟追问，学习适合梳理知识点。场景模板可以单独调整。</p>
+            </Step>
+            <Step num={2} title="选择收音方式和记录范围">
+              <p className={styles.text}>只想打字或发图时选择「纯文字 · 手动采集」。需要连续转写时，按本场需要和账号权益选择系统音、麦克风或双通道。收音前请取得相关人员同意。</p>
+              <p className={styles.text}><strong>本次临时</strong> 不生成本地场次记录。<strong>仅留成果</strong> 保存勾选的复盘内容和笔记。<strong>保存完整文字</strong> 还会保留已完成的转写、问答及随问题发送的原文。可按需选择到期清理时间。</p>
+            </Step>
+            {figure('new-session', '选择会议任务、保留方式、项目和收音自检', '示例账号与额度仅为演示。你可以绑定一个项目，按名称找回相关未决事项。')}
+            <Step num={3} title="准备资料，可跳过">
+              <p className={styles.text}>点「资料」，粘贴原文或导入 TXT、Markdown、PDF、DOCX。文字提取在本机完成。导入图片进行在线文字识别、点「在线解析摘要」生成摘要，都需要单独确认并会消耗额度。</p>
+              <p className={styles.text}>本机按账号、任务和项目区分当前资料。旧版资料可以在未绑定项目的会议中查看。用「存为本地预设」保存常用资料。删除预设后，当前两栏原文仍在，如需移除请另点「清空当前资料」。</p>
+            </Step>
+            {figure('documents', '会议资料与补充说明分栏编辑，可选择是否引用', '打开右上角的「资料引用」即可启用原文匹配，无需先生成摘要。')}
+            <Step num={4} title="确认开始">
+              <p className={styles.text}>点「开始会话」。如果使用尚未开始计时的单次券，请核对时长与点数。取消后本次不激活。确认激活后连续计时，暂停收音、隐藏窗口或退出应用都不会暂停计时。</p>
+            </Step>
+            <Step num={5} title="发送第一个问题">
+              <p className={styles.text}>输入具体问题。开启引用并匹配到资料时，可以查看最多三段原文及位置。点「附上引用」随问题发送，点「仅发问题」跳过原文，或点「取消」继续修改。没有匹配时直接发送问题。</p>
+            </Step>
+            {figure('references', '发送前逐段核对引用，并在三个操作中选择', '核对本次要用的原句。关闭引用只影响后续提问。')}
+          </Section>
+
+          <Section id="voice-continuous" title="会中收音、选段与标记">
+            <SubSection title="短问题用快捷录音">
+              <p className={styles.text}>用 <Kbd>{modKey}+L</Kbd> 录系统音，或用 <Kbd>{modKey}+K</Kbd> 录麦克风。首次开启前需确认。录音时有效语音会发往在线转写服务。</p>
+              <Warn>再次按同一快捷键会停止并提交完整转写。没有检测到发言、转写失败或尚未完成时不会自动提交。<Kbd>{modKey}+Shift+L</Kbd> 清空快捷录音待发送文字，连续时间线和已经发出的请求仍保留。</Warn>
+            </SubSection>
+            <SubSection title="长会议用连续收音">
+              <p className={styles.text}>系统音和麦克风按照发言时间排在同一列。单击一句可以多选，双击会直接发送这句。「全部发送」会使用已完成转写的片段，操作前先确认范围。</p>
+              <p className={styles.text}>没有手动选择时，「答刚才」在最近 30 秒内寻找完整问题，并带上相邻的必要前文，最多三段。找不到时请等转写完成或手动选段。标记的发言会在复盘中默认选中。</p>
+              {figure('speech', '系统音与麦克风交错排列，可以切换音源、暂停或标记', '两路转写和回答均为演示内容。面板下方显示本次提问使用的时间范围。')}
+              <p className={styles.text}>收音中可以切换通道或打开设置。需要暂时停止采集时点「暂停收音」。设备休眠后先核对已完成的片段，再继续收音。标有失败或跳过的部分请根据实际情况补充。</p>
+            </SubSection>
+            <SubSection title="转写预览与术语" badge="本场试验">
+              <p className={styles.text}>默认关闭。展开面板顶部的「转写预览与术语」，可以填入参考词，点「本场开启预览」。每段语音完成切分后，参考词会随新片段发送给在线识别服务。识别中的文字只能预览，定稿后才能选段提问。</p>
+              <p className={styles.text}>点「关闭并清空术语」后，新片段恢复普通转写。服务未开启预览时仍可收到整段结果。</p>
+            </SubSection>
+          </Section>
+
+          <Section id="ocr-clipboard" title="截图、OCR 与粘贴">
+            <p className={styles.text}>分析图表或界面可按 <Kbd>{modKey}+Enter</Kbd> 截屏，或从指令面板选择区域框选。提取屏幕文字可按 <Kbd>{modKey}+;</Kbd>。也可以在输入框按 <Kbd>{modKey}+V</Kbd> 粘贴文字或图片。</p>
+            <p className={styles.text}>检查图片预览，补充具体问题，再点「发送」。范围不对时点「移除图片」重新选择。在线 OCR 识别和后续回答分别计点。</p>
+            {figure('attachment', '待发图片和问题在输入区显示，可在发送前移除', '截图和粘贴的图片先预览，点发送后上传。')}
+            <Note>剪贴板监听需要在设置中开启。出现候选文字时，可选择发送或关闭提示。处理敏感信息时建议关闭监听。</Note>
+          </Section>
+
+          <Section id="thinking-reading" title="模型、追问与重试">
+            <p className={styles.text}>在「设置 → AI 模型与场景」选择文本、视觉等模型。部分模型可调整思考模式或强度。常用设置可保存成预设，切换预设后从下一次提问开始使用。</p>
+            {figure('settings', '模型与场景设置，包括文字和视觉模型、上下文记忆与追问开关', '模型与可选项由账号当前权益决定，图中为测试配置。')}
+            <p className={styles.text}>阅读回答时可以切换到上一条或下一条。点「简短 2 句」「举个例子」等操作会发起新的提问。需要追问建议时，可以对最近一次完整回答点「追问预测」。额外生成会消耗额度。</p>
+            <Warn>发送中断时保留原问题或选段。已生成部分可能计点。如果看到「用量待核对」或「上次操作正在处理」，请保留请求号，先在 <Link to="/dashboard">工作台</Link> 核对明细。重新发起的提问可能另行计点。</Warn>
+          </Section>
+
+          <Section id="review-cards" title="结束、复盘与复习卡片">
+            <Step num={1} title="逐项核对成果">
+              <p className={styles.text}>点「结束」进入复盘页。逐项检查原话、类型、负责人和期限，区分建议与已经作出的决定。未确定的事项保留待确认状态。没有来源或转写不完整时，请对照自己的笔记核实。</p>
+            </Step>
+            {figure('review', '复盘中可编辑待办、回看原句、选择成果和导出', '复盘草稿在本机整理。勾选要导出的条目，按需附上参考回答。')}
+            <Step num={2} title="带走需要的内容">
+              <p className={styles.text}>「导出复盘」生成 Markdown 文件，「导出卡片」将选中的内容整理成可复习的问题与答案。临时模式请在离开前导出。保留过的场次可以从首页的「场次记录」搜索、编辑或删除。</p>
+            </Step>
+            <Step num={3} title="在浏览器核对目录和公式">
+              <p className={styles.text}>进入 <Link to="/knowledge-cards/editor">知识卡片编辑器</Link>，点「导入 Markdown」。选择目录里的卡片查看内容，支持行内公式与独立公式。按 <Kbd>{modKey}+S</Kbd> 保存到本机。修改会暂存在当前标签页，关页前请先保存或导出。</p>
+            </Step>
+            {figure('cards', '浏览器左侧编辑 Markdown，右侧选择卡片并预览公式', '导入和公式预览在浏览器本地完成。搜索支持标题、目录和正文。')}
+            <Step num={4} title="按需保存到云端">
+              <p className={styles.text}>点「预览当前」进入浏览页。选择「保存到云端」，核对名称后确认，才会上传名称和完整 Markdown。修改本地草稿不会自动同步。</p>
+              <p className={styles.text}>要更新原卡片，打开云端卡片，点「编辑本地副本」，修改后选「预览并选择更新」。如果另一台设备已更新，出现版本冲突时，点「另存为新卡片」可同时保留两个版本。保存失败时保留草稿，按提示重新登录或重试。</p>
+            </Step>
+            <Note>再次开始时，主动绑定同名项目可查看未决事项与到期复习内容，逐项排除本场不需要的内容。本机场次、导出文件、浏览器草稿和云端卡片需分别管理。</Note>
+          </Section>
+
+          <Section id="stealth-palette" title="指令面板与窗口控制">
+            <p className={styles.text}>在客户端按 <Kbd>{modKey}+P</Kbd>，输入「资料」「截图」或「设置」查找指令。用方向键选择、回车执行、Esc 退出。可用指令随当前页面变化。</p>
+            {figure('commands', '指令面板提供截屏、OCR、收音、资料和设置等操作', '会话中可从面板打开本场资料和系统设置，返回后仍在原场次。')}
+            <p className={styles.text}>按 <Kbd>{modKey}+M</Kbd> 切换点击穿透，按 <Kbd>{modKey}+\</Kbd> 隐藏或恢复窗口。隐藏不等于暂停收音。窗口保护效果因操作系统和共享工具而异，共享前请检查对方能看到的画面。</p>
+          </Section>
+
+          <Section
+            id="shortcuts"
+            title="快捷键总览"
+            icon={
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M10 8V5a2 2 0 114 0v3" />
+                <rect x="4" y="8" width="16" height="12" rx="2" />
+                <path d="M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01" />
+              </svg>
+            }
           >
-            <span className={styles.tocIcon}>{item.icon}</span>
-            {item.label}
-          </a>
-        ))}
-      </nav>
+            <SubSection title={`默认快捷键（${shortcutOs === 'mac' ? 'macOS' : 'Windows'}）`}>
+              <div className={styles.shortcutHeaderBar}>
+                <p className={styles.text} style={{ margin: 0 }}>
+                  部分按键可以在「设置 → 快捷键与系统」中修改。窗口内指令需要客户端获得键盘焦点。
+                </p>
+                <div className={styles.osToggle} role="group" aria-label="切换快捷键系统">
+                  <button
+                    type="button"
+                    aria-pressed={shortcutOs === 'mac'}
+                    className={`${styles.osBtn} ${shortcutOs === 'mac' ? styles.osBtnActive : ''}`}
+                    onClick={() => setShortcutOs('mac')}
+                  >
+                    macOS
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={shortcutOs === 'windows'}
+                    className={`${styles.osBtn} ${shortcutOs === 'windows' ? styles.osBtnActive : ''}`}
+                    onClick={() => setShortcutOs('windows')}
+                  >
+                    Windows
+                  </button>
+                </div>
+              </div>
 
-      <main className={styles.main}>
-        <Section id="features" title="核心功能" icon={
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-        }>
-          <SubSection title="强大的 AI 内核">
-            <ul className={styles.list}>
-              <li><strong>多模型支持：</strong>
-                <ul className={styles.subList}>
-                  <li>文本模型：Qwen3.7-Max（推荐）、Qwen3.7-Plus、Qwen3.7-Flash、DeepSeek-v3.2 等</li>
-                  <li>视觉模型：Qwen3.7-Plus、Qwen3.7-Flash，精准识别屏幕代码与图表</li>
-                  <li>语音识别：Qwen3-ASR-Flash，毫秒级实时语音转文字</li>
-                </ul>
-              </li>
-              <li><strong>智能上下文管理：</strong>
-                <ul className={styles.subList}>
-                  <li>多轮对话：支持连续追问，AI 记住上下文</li>
-                  <li>单轮模式：可关闭上下文记忆，解决 Token 消耗过快问题</li>
-                </ul>
-              </li>
-            </ul>
-            <Note>文本模型推荐使用 Qwen3.7-Max，兼顾速度与质量。如需更换，可在设置中选择 Qwen3.7-Plus、Qwen3.7-Flash 或 DeepSeek。</Note>
-          </SubSection>
+              <div className={styles.shortcutTable}>
+                {shortcuts.map(([action, description, key]) => (
+                  <div key={action} className={styles.shortcutRow}>
+                    <div className={styles.shortcutAction}>{action}</div>
+                    <div className={styles.shortcutDesc}>{description}</div>
+                    <div className={styles.shortcutKey}>
+                      {modKey}+{key}
+                    </div>
+                  </div>
+                ))}
+              </div>
 
-          <SubSection title="多语种实时语音转写">
-            <ul className={styles.list}>
-              <li>🎤 <strong>实时语音捕获：</strong>毫秒级语音识别与转写，支持 50+ 语种</li>
-              <li>📝 <strong>高精度识别：</strong>专业术语库定制，确保识别准确性</li>
-              <li>📊 <strong>会议纪要生成：</strong>自动记录会议要点，生成结构化摘要</li>
-              <li>👥 <strong>无障碍协作：</strong>为听障人士提供实时字幕支持</li>
-            </ul>
-          </SubSection>
+              <Note>
+                截图和语音快捷键在正式会话中使用。用 <Kbd>{modKey}+P</Kbd> 可以先查看当前可用的指令。
+              </Note>
+            </SubSection>
+          </Section>
 
-          <SubSection title="便捷管理">
-            <ul className={styles.list}>
-              <li>💾 <strong>配置持久化：</strong>模型选择、Token 限制、API Key 等设置自动保存</li>
-              <li>🔑 <strong>License Key 系统：</strong>一次激活，自动验证</li>
-            </ul>
-          </SubSection>
-        </Section>
+          {/* Section 8: FAQ & Quota */}
+          <Section
+            id="faq"
+            title="常见问题与额度"
+            icon={
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+            }
+          >
+            <div className={styles.faqGrid}>
+              <div className={styles.faqCard}>
+                <h4 className={styles.faqQ}>Q1. macOS 连续监听没收到麦克风声音，或点击麦克风无反应怎么办？</h4>
+                <p className={styles.faqA}>
+                  检查系统权限和麦克风设备。确认选择「双通道」或「麦克风」，说一句话观察电平。若授权后仍无声，请重启客户端再试。也可仅用系统音或纯文字继续。
+                </p>
+              </div>
 
-        <Section id="install" title="安装说明" icon={
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        }>
-          <SubSection title="Windows 安装">
-            <p className={styles.text}>双击 <code>Lucencia.Setup.exe</code> 安装包即可下载软件。</p>
-            <Note>如果某个功能无法使用，请尝试安装 ffmpeg</Note>
-          </SubSection>
+              <div className={styles.faqCard}>
+                <h4 className={styles.faqQ}>Q2. 为什么我按系统截图或开启屏幕共享时，画面里看不到 Lucencia？</h4>
+                <p className={styles.faqA}>
+                  系统可能启用了窗口保护。不同录屏工具和系统版本的表现会有差异，请在实际共享环境下预览，必要时隐藏客户端。
+                </p>
+              </div>
 
-          <SubSection title="macOS 安装">
+              <div className={styles.faqCard}>
+                <h4 className={styles.faqQ}>Q3. 突然点不动 Lucencia 里面的按钮了是怎么回事？</h4>
+                <p className={styles.faqA}>
+                  可能是按到了 <Kbd>{modKey}</Kbd>+<Kbd>M</Kbd> 进入了<strong>点击穿透模式</strong>（鼠标会穿透浮窗直接点到底层桌面）。再按一次 <Kbd>{modKey}</Kbd>+<Kbd>M</Kbd> 即可退出穿透并恢复按钮点击。
+                </p>
+              </div>
 
-            <Step num={1} title="安装应用程序">
-              <p className={styles.text}>双击 <code>Lucencia.dmg</code> 安装包，将应用图标拖拽到"应用程序"文件夹即可完成安装。</p>
-            </Step>
+              <div className={styles.faqCard}>
+                <h4 className={styles.faqQ}>Q4. 周额度和月额度怎么刷新？</h4>
+                <p className={styles.faqA}>
+                  按北京时间，每周一重置周额度，每月 1 日重置周、月额度。周额度用完后，在月上限内仍可使用可用的基础模型。达到月上限后请等待重置。单次权益单独计时计点，确认激活后无法暂停。最新余额、消费明细和下次重置时间见 <Link to="/dashboard">工作台</Link>。
+                </p>
+              </div>
 
-            <Step num={2} title="配置系统权限">
-              <div className={styles.permGrid}>
-                <PermCard title="屏幕录制权限" lines={[
-                  '"系统设置" → "隐私与安全性" → "屏幕录制"',
-                  "点击左下角锁图标解锁",
-                  "找到 Lucencia 并勾选"
-                ]} />
-                <PermCard title="麦克风权限" lines={[
-                  '"系统设置" → "隐私与安全性" → "麦克风"',
-                  "找到 Lucencia 并勾选"
-                ]} />
-                <PermCard title="辅助功能权限" lines={[
-                  '"系统设置" → "隐私与安全性" → "辅助功能"',
-                  "找到 Lucencia 并勾选"
-                ]} />
+              <div className={styles.faqCard}>
+                <h4 className={styles.faqQ}>Q5. 紧急退出会删除什么？</h4>
+                <p className={styles.faqA}>
+                  按 <Kbd>{modKey}</Kbd>+<Kbd>Shift</Kbd>+<Kbd>E</Kbd> 隐藏窗口并退出当前连接，清理指定临时字段。已保存场次请在本地记录中删除，导出文件、浏览器草稿和云端卡片需要分别管理。
+                </p>
               </div>
-              <Warn>⚠️ 重要提示：设置权限后需要<strong>完全退出</strong>应用，然后重新打开才能生效</Warn>
-            </Step>
-          </SubSection>
-        </Section>
-
-        <Section id="usage" title="使用说明（含操作截图）" icon={
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-        }>
-          <SubSection title="步骤 1：登录界面与入口定位">
-            <p className={styles.text}>登录后，顶部右侧提供两个核心入口：<strong>文档解析</strong>与<strong>设置</strong>。建议首次使用时优先进入设置完成模型与快捷键确认，再开始会议。</p>
-            <GuideFigure src="/guide-images/guide-login-entry.png" alt="登录界面：文档解析和设置入口" caption="登录页顶部右侧：文档解析入口 + 设置入口" />
-            <div className={styles.featureBox}>
-              <strong>此页建议完成：</strong>
-              <ul className={styles.list}>
-                <li>确认账号已登录且可以开始会话</li>
-                <li>进入设置检查默认模型、截图模式、提示词模板</li>
-                <li>熟悉主操作区按钮位置，减少会议中切换成本</li>
-              </ul>
-            </div>
-          </SubSection>
-
-          <SubSection title="步骤 2：主对话面板与穿透模式（Ctrl + M）">
-            <p className={styles.text}>主面板包含清空会话、加载文档到上下文、截屏、OCR、系统音录制、麦克风录制、文本输入与发送/暂停。会议时建议将常用按钮保持在可见区域。</p>
-            <GuideFigure src="/guide-images/guide-panel-shortcut.png" alt="主对话面板按钮说明" caption="主面板常用能力：文档、截图、OCR、录音、输入与发送" />
-            <Note>按 <Kbd>Ctrl</Kbd> + <Kbd>M</Kbd> 可进入穿透模式：软件从任务栏隐藏，但悬浮区按钮仍可点击使用，且不会触发切屏检测（底层窗口保持焦点）。</Note>
-            <ul className={styles.list}>
-              <li><Kbd>Ctrl</Kbd> + <Kbd>C</Kbd>：监听剪切板并快速读取复制内容，用于追问或补充上下文</li>
-              <li><Kbd>Ctrl</Kbd>/<Kbd>Cmd</Kbd> + <Kbd>Enter</Kbd>：执行截图识别（发给视觉模型）</li>
-              <li><Kbd>Ctrl</Kbd>/<Kbd>Cmd</Kbd> + <Kbd>;</Kbd>：OCR 识题模式（先提取文字，再交由文本模型回答）</li>
-              <li><Kbd>Ctrl</Kbd>/<Kbd>Cmd</Kbd> + <Kbd>L</Kbd>：系统音录制开/关</li>
-              <li><Kbd>Ctrl</Kbd>/<Kbd>Cmd</Kbd> + <Kbd>K</Kbd>：麦克风录制开/关</li>
-              <li><Kbd>Ctrl</Kbd>/<Kbd>Cmd</Kbd> + <Kbd>'</Kbd>：清理上下文</li>
-            </ul>
-            <div className={styles.featureBox}>
-              <strong>📸 截图 vs OCR 的区别：</strong>
-              <ul className={styles.list}>
-                <li><strong>截图（Ctrl+Enter）：</strong>将屏幕画面直接发送给视觉模型（VLM）分析，适合包含图表、代码截图、UI 界面等视觉内容</li>
-                <li><strong>OCR（Ctrl+;）：</strong>先用 OCR 引擎提取屏幕中的文字，再交给文本模型回答，适合纯文字内容（如编程题、文档段落），识别速度更快、token 消耗更低</li>
-              </ul>
-            </div>
-            <div className={styles.featureBox}>
-              <strong>📋 剪贴板监控：</strong>
-              <ul className={styles.list}>
-                <li>开启后，软件会自动检测剪贴板中的新内容并提交给 AI 分析</li>
-                <li>适合快速复制题目、聊天记录或错误信息，让 AI 即时帮你解读</li>
-                <li>可在设置中随时开关此功能</li>
-              </ul>
-            </div>
-          </SubSection>
-
-          <SubSection title="步骤 3：模型选择与两点截图">
-            <p className={styles.text}>在设置页中可配置文本模型与视觉模型，推荐默认组合先稳定使用，再按需求切换高能力模型。截图模式建议使用<strong>两点截图</strong>，在屏幕上点击两次即可完成局部区域框选。</p>
-            <GuideFigure src="/guide-images/guide-model-screenshot.png" alt="模型选择与两点截图说明" caption="模型配置页：选择模型 + 两点截图（鼠标两次点击完成局部截图）" />
-            <Warn>两点截图流程：第一次点击确定起点，第二次点击确定终点。为提升识别效果，建议覆盖完整题干与选项区域。</Warn>
-          </SubSection>
-
-          <SubSection title="步骤 4：提示词模板与自定义指令">
-            <p className={styles.text}>设置中的提示词模板决定 AI 在不同场景下的行为方式。你可以先选模板，再在“自定义 AI 指令”中补充你的个人偏好或岗位上下文，形成稳定输出风格。</p>
-            <GuideFigure src="/guide-images/guide-prompt-template.png" alt="提示词模板与自定义提示词" caption="模板决定基础风格，自定义指令用于强化场景化表达" />
-            <div className={styles.featureBox}>
-              <strong>推荐模板维护方式：</strong>
-              <ul className={styles.list}>
-                <li>先选择最接近的模板（如问答/会议/讲解）</li>
-                <li>将你的固定表达写成短句，避免过长提示词</li>
-                <li>每次修改后做一次小样本验证，保留效果最佳版本</li>
-              </ul>
-            </div>
-            <div className={styles.featureBox}>
-              <strong>🎭 AI 场景模式（Profile）：</strong>
-              <ul className={styles.list}>
-                <li><strong>问答模式（Defense）：</strong>技术问答 / 学术讨论场景，侧重精准回答、逻辑推演与论据引用</li>
-                <li><strong>销售模式（Sales）：</strong>销售通话场景，提供异议处理、话术优化与成交引导建议</li>
-                <li><strong>会议模式（Meeting）：</strong>日常会议讨论，侧重要点提炼、观点梳理与回应建议</li>
-                <li><strong>演讲模式（Presentation）：</strong>演讲 / 路演场景，侧重表达优化、节奏控制与互动建议</li>
-                <li><strong>谈判模式（Negotiation）：</strong>商务谈判场景，侧重博弈分析、利弊权衡与策略建议</li>
-              </ul>
-            </div>
-            <Note>每种场景模式会自动调整 AI 的系统提示词和回答风格。切换场景后，自定义指令仍会叠加生效，两者互补。</Note>
-          </SubSection>
-
-          <SubSection title="步骤 5：实时转录与连续监听（进阶版 / 高级版专享）">
-            <p className={styles.text}>进阶版与高级版用户专享<strong>连续监听模式</strong>，支持同时捕获系统音频与麦克风双通道，实时转录并分段显示，随时选中片段交由 AI 分析——适合长时间会议与多轮对话场景。</p>
-            <GuideFigure src="/guide-images/live-transcript.png" alt="实时转录与连续监听界面" caption="连续监听模式：双通道实时转录，双击片段即可获取 AI 回答" />
-            <div className={styles.featureBox}>
-              <strong>操作方式：</strong>
-              <ul className={styles.list}>
-                <li><strong>启动连续监听：</strong>在设置中开启「连续监听」，或在录音结束后自动进入（仅进阶版及以上可用）</li>
-                <li><strong>双通道捕获：</strong>系统音频（对方说话）与麦克风（你的发言）分两列独立显示，互不干扰</li>
-                <li><strong>单击片段：</strong>选中 / 取消选中某一段转录文本</li>
-                <li><strong>Shift + 单击：</strong>多选模式，可同时选中多个片段</li>
-                <li><strong>双击片段：</strong>直接将该段文字发送给 AI，立即获取分析回答</li>
-                <li><strong>「发送」按钮：</strong>将当前选中的片段发送给 AI</li>
-                <li><strong>「全部发送」按钮：</strong>一键将所有已捕获的转录内容发送给 AI</li>
-                <li><strong>清除转录：</strong>按 <Kbd>Ctrl</Kbd> + <Kbd>Shift</Kbd> + <Kbd>L</Kbd> 清空当前转录记录</li>
-                <li><strong>切换预设模式：</strong>按 <Kbd>Ctrl</Kbd> + <Kbd>I</Kbd> 在快速 / 性能模式间切换（仅进阶版及以上）</li>
-              </ul>
-            </div>
-            <div className={styles.featureBox}>
-              <strong>与普通版的区别：</strong>
-              <ul className={styles.list}>
-                <li><strong>普通版 / 免费版：</strong>仅支持单次录音转写——按 <Kbd>Ctrl</Kbd> + <Kbd>L</Kbd> 开始录制，再按一次停止并自动提交 AI。无法连续监听，无法分段选择</li>
-                <li><strong>进阶版 / 高级版：</strong>支持连续监听模式，双通道同步采集，实时分段显示，可逐段选择或双击直接获取回答；同时解锁更多模型选项与更高 Token 上限</li>
-              </ul>
-            </div>
-            <Note>连续监听模式下，系统会通过 VAD（语音活动检测）自动将音频流切分为独立片段，每段显示时间戳与时长，方便快速定位关键信息。</Note>
-            <div className={styles.featureBox}>
-              <strong>⚙️ 连续监听配置建议：</strong>
-              <ul className={styles.list}>
-                <li><strong>音频源选择：</strong>可选系统音频、麦克风或双通道同时捕获，根据会议场景灵活切换</li>
-                <li><strong>灵敏度调节：</strong>控制 VAD 静音超时时间——安静环境可适当调低（分段更精细），嘈杂环境建议调高（减少误触发）</li>
-                <li><strong>能量阈值：</strong>可分别为系统音和麦克风设置检测灵敏度，过滤背景噪音</li>
-              </ul>
-            </div>
-          </SubSection>
-
-          <SubSection title="步骤 6：会话历史管理">
-            <p className={styles.text}>Lucencia 会自动保存每次会话的完整对话记录（包括用户输入和 AI 回复），方便你随时回顾之前的对话内容。</p>
-            <ul className={styles.list}>
-              <li><strong>查看历史：</strong>点击侧边导航的「历史」图标，即可浏览所有历史会话</li>
-              <li><strong>会话详情：</strong>每个会话显示时间戳与内容摘要，支持快速定位</li>
-              <li><strong>清除当前会话：</strong>按 <Kbd>Ctrl</Kbd>/<Kbd>Cmd</Kbd> + <Kbd>'</Kbd> 清空当前会话的上下文与历史</li>
-            </ul>
-            <Note>清除会话仅影响当前对话，不会删除已保存的历史记录。</Note>
-          </SubSection>
-
-          <SubSection title="步骤 7：文档解析与上下文注入">
-            <p className={styles.text}>支持上传个人经历和会议材料，系统会自动解析文档内容，提取关键信息作为 AI 对话的背景上下文。</p>
-            <div className={styles.featureBox}>
-              <strong>使用流程：</strong>
-              <ul className={styles.list}>
-                <li><strong>上传文档：</strong>点击顶部的「文档解析」入口，上传个人经历或会议材料</li>
-                <li><strong>自动解析：</strong>系统自动提取文档中的关键信息（技能、经历、岗位要求等）</li>
-                <li><strong>上下文注入：</strong>在设置中开启「文档上下文注入」后，解析结果会自动融入 AI 对话</li>
-                <li><strong>效果：</strong>AI 了解你的背景后，回答更贴合你的实际情况和岗位需求</li>
-              </ul>
-            </div>
-            <Note>建议在重要会议前上传最新的个人经历和相关材料，让 AI 充分了解你的背景，提供更有针对性的辅助。</Note>
-          </SubSection>
-        </Section>
-
-        <Section id="shortcuts" title="快捷键总览" icon={
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 8V5a2 2 0 114 0v3"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg>
-        }>
-          <SubSection title="完整快捷键列表（Windows）">
-            <p className={styles.text}>以下为当前版本可用的全量快捷键。建议在会议前先熟悉窗口控制、采集与回放三类操作，实战时切换更顺手。</p>
-            <div className={styles.shortcutTable}>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>窗口上移</div>
-                <div className={styles.shortcutDesc}>将窗口向上移动</div>
-                <div className={styles.shortcutKey}>Ctrl+Up</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>窗口下移</div>
-                <div className={styles.shortcutDesc}>将窗口向下移动</div>
-                <div className={styles.shortcutKey}>Ctrl+Down</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>窗口左移</div>
-                <div className={styles.shortcutDesc}>将窗口向左移动</div>
-                <div className={styles.shortcutKey}>Ctrl+Left</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>窗口右移</div>
-                <div className={styles.shortcutDesc}>将窗口向右移动</div>
-                <div className={styles.shortcutKey}>Ctrl+Right</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>切换窗口可见性</div>
-                <div className={styles.shortcutDesc}>快速显示或隐藏窗口</div>
-                <div className={styles.shortcutKey}>Ctrl+\</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>切换穿透模式</div>
-                <div className={styles.shortcutDesc}>启用或关闭窗口点击穿透（不触发切屏）</div>
-                <div className={styles.shortcutKey}>Ctrl+M</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>自定义窗口大小</div>
-                <div className={styles.shortcutDesc}>进入/退出调整模式，拖拽边框后保存尺寸</div>
-                <div className={styles.shortcutKey}>Ctrl+D</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>截图并追问下一步</div>
-                <div className={styles.shortcutDesc}>截图后直接触发 AI 分析</div>
-                <div className={styles.shortcutKey}>Ctrl+Enter</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>上一条响应</div>
-                <div className={styles.shortcutDesc}>查看上一条 AI 响应</div>
-                <div className={styles.shortcutKey}>Ctrl+[</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>下一条响应</div>
-                <div className={styles.shortcutDesc}>查看下一条 AI 响应</div>
-                <div className={styles.shortcutKey}>Ctrl+]</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>向上滚动响应</div>
-                <div className={styles.shortcutDesc}>滚动 AI 响应内容向上</div>
-                <div className={styles.shortcutKey}>Ctrl+Shift+Up</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>向下滚动响应</div>
-                <div className={styles.shortcutDesc}>滚动 AI 响应内容向下</div>
-                <div className={styles.shortcutKey}>Ctrl+Shift+Down</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>实时转写</div>
-                <div className={styles.shortcutDesc}>开始实时语音转写，再次按下停止</div>
-                <div className={styles.shortcutKey}>Ctrl+L</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>麦克风录制</div>
-                <div className={styles.shortcutDesc}>录制麦克风声音并转写</div>
-                <div className={styles.shortcutKey}>Ctrl+K</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>删除历史对话</div>
-                <div className={styles.shortcutDesc}>清空当前会话历史记录</div>
-                <div className={styles.shortcutKey}>Ctrl+'</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>OCR 识别并回答</div>
-                <div className={styles.shortcutDesc}>截图后先 OCR，再交由模型回答</div>
-                <div className={styles.shortcutKey}>Ctrl+;</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>监听剪切板</div>
-                <div className={styles.shortcutDesc}>读取最新复制内容并加入输入流程</div>
-                <div className={styles.shortcutKey}>Ctrl+C</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>清除实时转录</div>
-                <div className={styles.shortcutDesc}>清空当前连续监听的转录记录</div>
-                <div className={styles.shortcutKey}>Ctrl+Shift+L</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>切换预设模式</div>
-                <div className={styles.shortcutDesc}>在快速/性能模式间切换（进阶版+）</div>
-                <div className={styles.shortcutKey}>Ctrl+I</div>
-              </div>
-              <div className={styles.shortcutRow}>
-                <div className={styles.shortcutAction}>紧急擦除</div>
-                <div className={styles.shortcutDesc}>一键清除所有本地数据（不可逆）</div>
-                <div className={styles.shortcutKey}>Ctrl+Shift+E</div>
+              <div className={styles.faqCard}>
+                <h4 className={styles.faqQ}>Q6. 已付款但额度没有更新，怎么办？</h4>
+                <p className={styles.faqA}>请在 <Link to="/dashboard">工作台</Link> 查看订单和权益。如果查单暂时失败，请稍后重试。没有确认结果前请勿重复付款。需要帮助时保留订单号。</p>
               </div>
             </div>
-            <Note>建议先记住 <strong>Ctrl+M、Ctrl+Enter、Ctrl+L、Ctrl+K、Ctrl+C</strong> 这 5 个高频键位，能覆盖大多数会议场景。</Note>
-            <Note>💡 所有快捷键均可在设置页面的「快捷键配置」中自定义绑定，按你的使用习惯调整。</Note>
-          </SubSection>
-        </Section>
 
-        <Section id="settings" title="重要设置" icon={
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-        }>
-          <SubSection title="账号与计费">
-            <p className={styles.text}>Lucencia 采用<strong>周配额 + 月配额</strong>双重限制机制，确保资源合理分配。你可以在设置页面第一栏查看实时配额状态。</p>
-            <ul className={styles.list}>
-              <li><strong>周配额：</strong>每周分配一定量的 Token 额度，自然周重置</li>
-              <li><strong>月配额：</strong>每月总额度上限，防止短时间内过度消耗</li>
-              <li><strong>状态指示：</strong>正常（绿色）→ 低余量（≤20% 时提醒）→ 已耗尽（暂停服务）</li>
-            </ul>
-            <div className={styles.featureBox}>
-              <strong>订阅等级：</strong>
-              <ul className={styles.list}>
-                <li><strong>普通版：</strong>基础功能，支持单次录音转写、截图分析、文本对话</li>
-                <li><strong>进阶版：</strong>解锁连续监听模式、预设模式切换（快速/性能）、更多模型选项</li>
-                <li><strong>高级版：</strong>包含进阶版全部功能，更高 Token 配额上限</li>
-              </ul>
+            <div className={styles.ending} style={{ marginTop: 32 }}>
+              <p className={styles.endingText}>从一场本机样例开始</p>
+              <p className={styles.endingSub}>体验完整流程后，再决定是否登录和开启收音。</p>
+              <div className={styles.ctaWrap}>
+                <Link to="/download" className={styles.ctaBtn}>下载最新客户端</Link>
+                <Link to="/pricing" className={styles.ctaSecondaryBtn}>查看套餐与模型</Link>
+              </div>
             </div>
-            <Note>一次对话大约消耗 1,000 tokens。建议在重要会议前检查配额状态，预留约 30,000 tokens 以覆盖完整会议。</Note>
-          </SubSection>
+          </Section>
+        </main>
 
-          <SubSection title="邀请奖励机制">
-            <p className={styles.text}>邀请奖励采用延迟结算机制，不会在好友注册时立即发放。被邀请账号需要完成注册，并在桌面客户端首次登录或上报设备指纹后，系统确认设备与登录环境正常，才会给邀请人与被邀请人发放赠送套餐。</p>
-            <ul className={styles.list}>
-              <li><strong>正常结算：</strong>被邀请人通过邀请码注册，并使用自己的设备登录客户端后，双方获得待激活赠送套餐。</li>
-              <li><strong>风控撤回：</strong>如果邀请人与被邀请人使用同一台设备，或邀请链路出现批量同设备、同 IP 登录，系统会撤回相关邀请赠送权益。</li>
-              <li><strong>账号冻结：</strong>被判定为小号薅羊毛的被邀请账号会被冻结；同一邀请人多次触发异常时，邀请人账号也可能被冻结。</li>
-            </ul>
-            <Warn>请不要使用自己的设备批量注册小号或互相邀请。系统会在注册、登录和设备上报时持续检查邀请链路，异常奖励即使已发放也会被撤回。</Warn>
-          </SubSection>
+        <aside className={styles.tocAside} aria-label="页面目录">
+          <nav className={styles.toc}>
+            <div className={styles.tocTitle}>本页目录</div>
+            {tocItems.map((item) => (
+              <a
+                key={item.id}
+                className={`${styles.tocLink} ${activeToc === item.id ? styles.tocActive : ''}`}
+                href={`#${item.id}`}
+                onClick={() => setActiveToc(item.id)}
+              >
+                <span className={styles.tocDot} />
+                {item.label}
+              </a>
+            ))}
+          </nav>
+        </aside>
+      </div>
 
-          <SubSection title="默认用户提示词">
-            <p className={styles.text}>此处用于设置“模板 + 自定义指令”的最终提示词效果，建议按场景维护多套版本，例如技术讨论、项目周会、客户沟通。</p>
-            <p className={styles.text}>当输出风格不稳定时，优先缩短自定义指令并提高约束清晰度（角色、目标、输出格式），能明显提升回答一致性。</p>
-          </SubSection>
-
-          <SubSection title="界面设置 - 透明度与字体大小">
-            <p className={styles.text}>调整悬浮窗的透明度和字体大小，以适应不同的使用环境和个人偏好。</p>
-          </SubSection>
-
-          <SubSection title="界面优化配置">
-            <p className={styles.text}>根据您的使用习惯，调整界面显示效果和性能设置。包括窗口置顶、点击穿透、防录屏保护等高级功能。</p>
-            <Note><Kbd>Ctrl</Kbd> + <Kbd>M</Kbd> 穿透模式下，软件将不再显示在任务栏，但悬浮区按钮依然可点击使用，且不会触发底层应用的切屏检测。</Note>
-            <Note><Kbd>Ctrl</Kbd> + <Kbd>D</Kbd> 自定义窗口大小：在设置中开启后，按快捷键进入调整模式，拖拽窗口边框到合适大小，再按一次保存。仅对对话页面生效。</Note>
-          </SubSection>
-
-          <SubSection title="模型设置">
-            <ul className={styles.list}>
-              <li>文本模型建议使用 <strong>Qwen3.7-Max</strong>，也可选择 Qwen3.7-Plus、Qwen3.7-Flash 或 DeepSeek</li>
-              <li>视觉模型建议使用默认的 <strong>Qwen3.7-Plus</strong>，精准识别屏幕内容</li>
-              <li>最大回复 Tokens 越大回复越长，响应速度越慢</li>
-              <li>多轮对话默认开启，保持上下文连贯性</li>
-              <li>智能追问可预判会议中的后续问题，按需开启</li>
-            </ul>
-            <div className={styles.featureBox}>
-              <strong>🔮 追问增强（智能追问）详解：</strong>
-              <ul className={styles.list}>
-                <li><strong>工作原理：</strong>开启后，AI 会在回答末尾自动预判对方可能的追问方向，并提供相关概念分析</li>
-                <li><strong>适用场景：</strong>技术讨论、学术交流等需要深入对话的场景，帮你提前准备下一轮回答</li>
-                <li><strong>Token 消耗：</strong>开启后每次回答会额外增加约 30–50% 的 Token 消耗</li>
-              </ul>
-            </div>
-            <Note>追问增强在日常会议中可以关闭以节省配额，在重要会议或技术讨论中建议开启，提升应对深度追问的准备度。</Note>
-          </SubSection>
-
-          <SubSection title="更换 License Key">
-            <p className={styles.text}>在设置页面可以更换您的 License Key。输入新的 License Key 后，系统会自动验证并激活。</p>
-          </SubSection>
-
-          <SubSection title="紧急擦除">
-            <p className={styles.text}>在紧急情况下，你可以使用快捷键一键清除所有本地数据，包括配置、对话历史和缓存文件。</p>
-            <Warn>⚠️ 按下 <Kbd>Ctrl</Kbd>/<Kbd>Cmd</Kbd> + <Kbd>Shift</Kbd> + <Kbd>E</Kbd> 将立即清除所有本地数据，<strong>此操作不可逆</strong>。请仅在确实需要时使用。</Warn>
-          </SubSection>
-        </Section>
-
-        <Section id="ending" title="结语" icon={
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-        }>
-          <div className={styles.ending}>
-            <div className={styles.endingIcon}>🚀</div>
-            <p className={styles.endingText}>让每一场会议都高效、无障碍、充满价值</p>
-            <p className={styles.endingSub}>LUCENCIA 致力于提升信息获取效率，增强协作能力</p>
-            <div className={styles.ctaWrap}>
-              <a href="/lucencia" className={styles.ctaBtn}>返回首页</a>
+      {zoomImage && (
+        <dialog ref={lightbox}
+          className={styles.lightboxOverlay}
+          onCancel={event => { event.preventDefault(); setZoomImage(null) }}
+          onClick={() => setZoomImage(null)}
+          aria-label={zoomImage.alt}
+        >
+          <div className={styles.lightboxInner} onClick={(e) => e.stopPropagation()}>
+            <img className={styles.lightboxImg} src={zoomImage.src} alt={zoomImage.alt} />
+            <div className={styles.lightboxFooter}>
+              <span>{zoomImage.caption}</span>
+              <button
+                type="button"
+                className={styles.lightboxClose}
+                onClick={() => setZoomImage(null)}
+              >
+                关闭 (Esc)
+              </button>
             </div>
           </div>
-        </Section>
-      </main>
+        </dialog>
+      )}
+
       <HomeFooter />
     </div>
   )

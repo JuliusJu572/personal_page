@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { withRedirect } from '../lib/redirect'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
-import { Background } from '../ui/Background'
+import { getErrorMessage } from '../lib/errors'
 import { HomeNavbar } from '../ui/HomeNavbar'
 import styles from './forgotPasswordPage.module.css'
 
@@ -19,16 +20,22 @@ export function ForgotPasswordPage() {
   const [countdown, setCountdown] = useState(0)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const loginPath = withRedirect('/login', searchParams.get('redirect'))
+  const returnTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
-    return () => { if (timerRef.current) clearInterval(timerRef.current) }
+    return () => {
+      if (returnTimer.current) clearTimeout(returnTimer.current)
+      if (timerRef.current) clearInterval(timerRef.current)
+    }
   }, [])
 
   const startCountdown = useCallback(() => {
     setCountdown(60)
     if (timerRef.current) clearInterval(timerRef.current)
     timerRef.current = setInterval(() => {
-      setCountdown(prev => {
+      setCountdown((prev) => {
         if (prev <= 1) {
           if (timerRef.current) clearInterval(timerRef.current)
           return 0
@@ -52,8 +59,8 @@ export function ForgotPasswordPage() {
       startCountdown()
       setSuccess(res.message || '验证码已发送')
       setStep('reset')
-    } catch (err: any) {
-      setError(err.message || '发送失败')
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, '发送失败'))
     } finally {
       setLoading(false)
     }
@@ -83,9 +90,9 @@ export function ForgotPasswordPage() {
     try {
       const res = await api.resetPassword(email, code, newPassword)
       setSuccess(res.message || '密码重置成功')
-      setTimeout(() => navigate('/login'), 2000)
-    } catch (err: any) {
-      setError(err.message || '重置失败')
+      returnTimer.current = setTimeout(() => navigate(loginPath), 2000)
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, '重置失败'))
     } finally {
       setLoading(false)
     }
@@ -98,8 +105,8 @@ export function ForgotPasswordPage() {
     try {
       await api.forgotPassword(email)
       startCountdown()
-    } catch (err: any) {
-      setError(err.message || '发送失败')
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, '发送失败'))
     } finally {
       setLoading(false)
     }
@@ -107,23 +114,21 @@ export function ForgotPasswordPage() {
 
   return (
     <div className={styles.page}>
-      <Background />
       <HomeNavbar minimal />
 
       <main className={styles.main}>
         <div className={styles.card}>
           <div className={styles.header}>
             <div className={styles.logoIcon}>
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                <path d="M7 11V7a5 5 0 0110 0v4"/>
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0110 0v4" />
               </svg>
             </div>
             <h1 className={styles.title}>重置密码</h1>
             <p className={styles.subtitle}>通过邮箱验证码重置您的密码</p>
           </div>
 
-          {/* Step 1: Email */}
           {step === 'email' && (
             <form onSubmit={handleSendCode} className={styles.form}>
               <div className={styles.field}>
@@ -152,12 +157,11 @@ export function ForgotPasswordPage() {
               </button>
 
               <p className={styles.switchText}>
-                <Link to="/login" className={styles.link}>← 返回登录</Link>
+                <Link to={loginPath} className={styles.link}>← 返回登录</Link>
               </p>
             </form>
           )}
 
-          {/* Step 2: Code + New Password */}
           {step === 'reset' && (
             <form onSubmit={handleReset} className={styles.form}>
               <p className={styles.codeHint}>验证码已发送至 <strong>{email}</strong></p>
@@ -238,7 +242,7 @@ export function ForgotPasswordPage() {
               </button>
 
               <p className={styles.switchText}>
-                <Link to="/login" className={styles.link}>← 返回登录</Link>
+                <Link to={loginPath} className={styles.link}>← 返回登录</Link>
               </p>
             </form>
           )}

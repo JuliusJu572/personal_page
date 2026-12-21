@@ -131,3 +131,9 @@
   gap: 0.75rem;
   margin-top: 1.5rem;
 }
+.orderNo { max-width: 100%; overflow-wrap: anywhere; color: #b3bfd6; }
+.statusDesc { color: #b7c4db; }
+.actions { flex-wrap: wrap; justify-content: center; }
+@media (max-width: 500px) {
+  .resultCard { padding: 2rem 1rem; }
+}

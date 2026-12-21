@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useNavigate, Link, useSearchParams } from 'react-router-dom'
-import { useAuth } from '../lib/authContext'
+import { resolveSafeRedirect, withRedirect } from '../lib/redirect'
+import { useAuth } from '../lib/useAuth'
 import { api } from '../lib/api'
-import { Background } from '../ui/Background'
+import { getErrorMessage } from '../lib/errors'
 import { HomeNavbar } from '../ui/HomeNavbar'
 import styles from './registerPage.module.css'
 
@@ -29,40 +30,41 @@ export function RegisterPage() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const quickLoginCode = searchParams.get('code') || ''
   const { register } = useAuth()
 
-  // Read invite code from URL and persist to sessionStorage
   useEffect(() => {
     const invite = searchParams.get('invite')
     if (invite) {
-      const code = invite.toUpperCase().slice(0, 8)
-      setInviteCode(code)
+      const normalized = invite.toUpperCase().slice(0, 8)
+      setInviteCode(normalized)
       setInviteFromUrl(true)
-      sessionStorage.setItem('register_invite_code', code)
+      sessionStorage.setItem('register_invite_code', normalized)
       sessionStorage.setItem('register_invite_from_url', '1')
     }
   }, [searchParams])
 
-  // Sync manual edits to sessionStorage
   const handleInviteCodeChange = (val: string) => {
-    const code = val.toUpperCase()
-    setInviteCode(code)
-    if (code) {
-      sessionStorage.setItem('register_invite_code', code)
+    const normalized = val.toUpperCase()
+    setInviteCode(normalized)
+    if (normalized) {
+      sessionStorage.setItem('register_invite_code', normalized)
     } else {
       sessionStorage.removeItem('register_invite_code')
     }
   }
 
   useEffect(() => {
-    return () => { if (timerRef.current) clearInterval(timerRef.current) }
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current)
+    }
   }, [])
 
   const startCountdown = useCallback(() => {
     setCountdown(60)
     if (timerRef.current) clearInterval(timerRef.current)
     timerRef.current = setInterval(() => {
-      setCountdown(prev => {
+      setCountdown((prev) => {
         if (prev <= 1) {
           if (timerRef.current) clearInterval(timerRef.current)
           return 0
@@ -88,8 +90,8 @@ export function RegisterPage() {
       await api.sendVerificationCode(email)
       startCountdown()
       setStep('code')
-    } catch (err: any) {
-      setError(err.message || '发送验证码失败')
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, '发送验证码失败'))
     } finally {
       setLoading(false)
     }
@@ -129,9 +131,13 @@ export function RegisterPage() {
       await register(username, email, password, code, inviteCode || undefined)
       sessionStorage.removeItem('register_invite_code')
       sessionStorage.removeItem('register_invite_from_url')
-      navigate('/dashboard')
-    } catch (err: any) {
-      setError(err.message || '注册失败，请稍后重试')
+      if (quickLoginCode) {
+        navigate(`/quick-login?code=${encodeURIComponent(quickLoginCode)}`, { replace: true })
+      } else {
+        navigate(resolveSafeRedirect(searchParams.get('redirect')), { replace: true })
+      }
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, '注册失败，请稍后重试'))
     } finally {
       setLoading(false)
     }
@@ -145,8 +151,8 @@ export function RegisterPage() {
       await api.sendVerificationCode(email)
       startCountdown()
       setResendHint('新验证码已发送，之前的验证码已失效')
-    } catch (err: any) {
-      setError(err.message || '发送验证码失败')
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, '发送验证码失败'))
     } finally {
       setLoading(false)
     }
@@ -164,18 +170,17 @@ export function RegisterPage() {
 
   return (
     <div className={styles.page}>
-      <Background />
       <HomeNavbar minimal />
 
       <main className={styles.main}>
         <div className={styles.card}>
           <div className={styles.header}>
             <div className={styles.logoIcon}>
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
-                <circle cx="8.5" cy="7" r="4"/>
-                <line x1="20" y1="8" x2="20" y2="14"/>
-                <line x1="23" y1="11" x2="17" y2="11"/>
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+                <circle cx="8.5" cy="7" r="4" />
+                <line x1="20" y1="8" x2="20" y2="14" />
+                <line x1="23" y1="11" x2="17" y2="11" />
               </svg>
             </div>
             <h1 className={styles.title}>创建账户</h1>
@@ -184,7 +189,6 @@ export function RegisterPage() {
 
           {stepIndicator}
 
-          {/* Step 1: Email */}
           {step === 'email' && (
             <form onSubmit={handleSendCode} className={styles.form}>
               <div className={styles.field}>
@@ -200,8 +204,6 @@ export function RegisterPage() {
                   className={styles.input}
                 />
               </div>
-
-              {/* 【预留】CAPTCHA 验证位 */}
 
               <label className={styles.agreement}>
                 <input
@@ -230,12 +232,16 @@ export function RegisterPage() {
 
               <p className={styles.switchText}>
                 已有账户？{' '}
-                <Link to="/login" className={styles.link}>立即登录</Link>
+                <Link
+                  to={quickLoginCode ? `/quick-login?code=${encodeURIComponent(quickLoginCode)}` : withRedirect('/login', searchParams.get('redirect'))}
+                  className={styles.link}
+                >
+                  立即登录
+                </Link>
               </p>
             </form>
           )}
 
-          {/* Step 2: Verification Code */}
           {step === 'code' && (
             <form onSubmit={handleVerifyCode} className={styles.form}>
               <p className={styles.codeHint}>验证码已发送至 <strong>{email}</strong></p>
@@ -286,7 +292,6 @@ export function RegisterPage() {
             </form>
           )}
 
-          {/* Step 3: Username / Password / Invite Code */}
           {step === 'info' && (
             <form onSubmit={handleRegister} className={styles.form}>
               <div className={styles.field}>
@@ -339,8 +344,9 @@ export function RegisterPage() {
 
               <div className={styles.field}>
                 <label htmlFor="inviteCode" className={styles.label}>
-                  邀请码 <span className={styles.optional}>
-                    {inviteFromUrl ? '（已通过邀请链接填入）' : '（选填，双方获 7 天进阶版试用）'}
+                  邀请码{' '}
+                  <span className={styles.optional}>
+                    {inviteFromUrl ? '（已通过邀请链接填入）' : '（选填，双方获 7 天进阶版体验）'}
                   </span>
                 </label>
                 <input

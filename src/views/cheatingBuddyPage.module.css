@@ -3,6 +3,11 @@
   min-height: 100vh;
 }
 
+.container {
+  padding-top: 64px;
+  padding-bottom: var(--spacing-5xl);
+}
+
 .page::before {
   content: '';
   position: fixed;
@@ -75,10 +80,10 @@
 }
 
 .titleEn {
-  font-family: 'Orbitron', sans-serif;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  background: linear-gradient(135deg, #0071e3 0%, #5ac8fa 50%, #0071e3 100%);
+  font-family: var(--font-family-base);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: linear-gradient(135deg, var(--color-accent-primary) 0%, var(--color-accent-secondary) 55%, var(--color-accent-primary) 100%);
   background-size: 200% 200%;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -87,7 +92,7 @@
 }
 
 .titleSep {
-  font-family: 'Orbitron', sans-serif;
+  font-family: var(--font-family-base);
   font-weight: 400;
   font-size: 0.7em;
   color: var(--color-text-tertiary);
@@ -200,12 +205,14 @@
 
 .releasePanelActions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: var(--spacing-sm);
 }
 
 .releasePanelActions .downloadBtn {
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
   width: 100%;
   padding: 11px 12px;
   border-radius: var(--radius-md);
@@ -214,10 +221,43 @@
   font-size: var(--font-size-xs);
 }
 
-.releasePanelLatest .releasePanelActions .downloadBtn:first-child,
-.releasePanelLatest .releasePanelActions .downloadBtn:last-child {
-  background: var(--color-accent-primary);
-  color: #fff;
+.installer {
+  min-width: 0;
+}
+
+.installerInfo {
+  margin-top: 8px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+}
+
+.installerInfo > span {
+  display: block;
+}
+
+.installerInfo summary,
+.installerInfo button {
+  cursor: pointer;
+  color: var(--color-accent-primary);
+  padding-block: 5px;
+}
+
+.installerInfo code {
+  display: block;
+  user-select: all;
+  padding: 8px;
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-family-mono);
+  overflow-wrap: anywhere;
+}
+
+.installerInfo button {
+  margin-right: 6px;
+  border: none;
+  background: none;
+  font: inherit;
 }
 
 .releaseLoading {
@@ -569,5 +609,111 @@
   .shortcutKey {
     grid-column: auto;
     justify-content: flex-end;
+  }
+}
+
+.downloadBtnHighlighted {
+  background: linear-gradient(135deg, #3B66F5 0%, var(--color-accent-primary) 55%, #0EA5E9 100%) !important;
+  border: 1px solid rgba(var(--color-accent-secondary-rgb), 0.45);
+  color: #fff !important;
+  box-shadow: 0 6px 22px rgba(var(--color-accent-primary-rgb), 0.32);
+}
+
+.downloadBtnSecondary {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid var(--color-border-default);
+  color: var(--color-text-primary) !important;
+}
+
+.downloadBtnSecondary:hover {
+  background: rgba(var(--color-accent-primary-rgb), 0.14) !important;
+  border-color: rgba(var(--color-accent-primary-rgb), 0.4);
+}
+
+.downloadBtnLabel {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.currentOsPill {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-weight: 600;
+}
+
+.retryWrap {
+  margin-top: var(--spacing-md);
+  text-align: center;
+}
+
+.retryBtn {
+  padding: 8px 20px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(var(--color-accent-primary-rgb), 0.45);
+  background: rgba(var(--color-accent-primary-rgb), 0.16);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.reqGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-lg);
+}
+
+.reqCard {
+  padding: var(--spacing-xl);
+}
+
+.reqHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  margin-bottom: var(--spacing-md);
+}
+
+.reqTitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  color: var(--color-text-primary);
+}
+
+.reqTag {
+  font-size: 11px;
+  font-family: var(--font-family-mono);
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  background: rgba(var(--color-accent-primary-rgb), 0.15);
+  border: 1px solid rgba(var(--color-accent-primary-rgb), 0.3);
+  color: var(--color-accent-secondary);
+}
+
+.reqList {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.65;
+}
+
+.inlineLink {
+  color: var(--color-accent-secondary);
+  text-decoration: underline;
+}
+
+@media (max-width: 768px) {
+  .reqGrid {
+    grid-template-columns: 1fr;
   }
 }

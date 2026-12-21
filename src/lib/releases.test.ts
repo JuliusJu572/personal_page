@@ -39,8 +39,15 @@ describe('release manifests', () => {
     })
   })
 
-  it('builds a stable versioned asset URL', () => {
-    expect(getReleaseAssetUrl({ version: '5.3.0' }, 'mac'))
-      .toBe('/releases/5.3.0/Lucencia.dmg')
+  it('throws when the release manifest returns a non-OK status', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('not found', { status: 404 })))
+    await expect(fetchReleaseManifest('/releases/latest.txt')).rejects.toThrow('404')
+  })
+
+  it('builds stable versioned asset URLs and returns # for empty version', () => {
+    expect(getReleaseAssetUrl({ version: '5.3.0' }, 'mac')).toBe('/releases/5.3.0/Lucencia.dmg')
+    expect(getReleaseAssetUrl({ version: '5.3.0' }, 'windows')).toBe('/releases/5.3.0/Lucencia.Setup.exe')
+    expect(getReleaseAssetUrl(null, 'mac')).toBe('#')
+    expect(getReleaseAssetUrl({ version: '' }, 'windows')).toBe('#')
   })
 })

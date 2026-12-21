@@ -8,6 +8,13 @@ function splitLinesKeepEndings(input: string): string[] {
   return matches
 }
 
+function matchFenceDelimiter(strippedLine: string): { char: '`' | '~'; length: number } | null {
+  const match = strippedLine.match(/^(`{3,}|~{3,})/)
+  if (!match) return null
+  const seq = match[1]
+  return { char: seq[0] as '`' | '~', length: seq.length }
+}
+
 export function parseMarkdownToCards(markdown: string): KnowledgeCard[] {
   const lines = splitLinesKeepEndings(markdown)
 
@@ -17,6 +24,7 @@ export function parseMarkdownToCards(markdown: string): KnowledgeCard[] {
   let currentH3: string | null = null
   let currentTitle: string | null = null
   let currentContent: string[] = []
+  let activeFence: { char: '`' | '~'; length: number } | null = null
 
   const flushCard = () => {
     const contentStr = currentContent.join('').trim()
@@ -35,6 +43,27 @@ export function parseMarkdownToCards(markdown: string): KnowledgeCard[] {
 
   for (const line of lines) {
     const stripped = line.trim()
+
+    const fence = matchFenceDelimiter(stripped)
+    if (fence) {
+      if (!activeFence) {
+        activeFence = fence
+      } else if (
+        fence.char === activeFence.char &&
+        fence.length >= activeFence.length &&
+        stripped.slice(fence.length).trim() === ''
+      ) {
+        activeFence = null
+      }
+      currentContent.push(line)
+      continue
+    }
+
+    if (activeFence) {
+      currentContent.push(line)
+      continue
+    }
+
     if (stripped.startsWith('# ')) {
       flushCard()
       currentH1 = stripped.slice(2).trim()
@@ -65,4 +94,3 @@ export function parseMarkdownToCards(markdown: string): KnowledgeCard[] {
   flushCard()
   return cards
 }
-

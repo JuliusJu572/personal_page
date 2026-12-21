@@ -1,8 +1,8 @@
 .page {
   position: relative;
   min-height: 100vh;
-  background: #000;
-  color: #e0e0e0;
+  background: transparent;
+  color: var(--color-text-primary);
 }
 
 .header {
@@ -44,41 +44,54 @@
   margin: 0;
 }
 
+.contentLayout {
+  position: relative;
+  z-index: 1;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 20px var(--spacing-3xl) 80px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px;
+  gap: var(--spacing-3xl);
+  align-items: start;
+}
+
+.tocAside {
+  position: sticky;
+  top: 88px;
+}
+
 .toc {
-  position: fixed;
-  top: 100px;
-  right: 28px;
-  width: 190px;
-  padding: 20px;
+  width: 100%;
+  padding: 18px;
   border-radius: 14px;
-  background: rgba(10, 15, 30, 0.85);
+  background: rgba(15, 17, 23, 0.85);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  z-index: 50;
-  max-height: calc(100vh - 120px);
+  border: 1px solid var(--color-border-default);
+  max-height: calc(100vh - 112px);
   overflow-y: auto;
 }
 
 .tocTitle {
   font-weight: 700;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.35);
-  letter-spacing: 0.12em;
+  color: var(--color-text-tertiary);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
   padding-bottom: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .tocLink {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 12px;
-  color: rgba(255, 255, 255, 0.5);
+  padding: 8px 11px;
+  color: var(--color-text-secondary);
   text-decoration: none;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   border-radius: 8px;
   transition: all 0.2s ease;
@@ -87,30 +100,86 @@
 
 .tocLink:hover {
   color: #fff;
-  background: rgba(0, 82, 204, 0.1);
+  background: rgba(var(--color-accent-primary-rgb), 0.12);
 }
 
 .tocActive {
-  color: #5ac8fa !important;
-  background: rgba(0, 82, 204, 0.15) !important;
+  color: var(--color-accent-secondary) !important;
+  background: rgba(var(--color-accent-primary-rgb), 0.18) !important;
 }
 
-.tocIcon {
-  font-size: 16px;
-  width: 22px;
-  text-align: center;
+.tocDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.65;
   flex-shrink: 0;
 }
 
 .main {
   position: relative;
-  z-index: 1;
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 30px var(--spacing-4xl) 80px;
+  min-width: 0;
+}
+
+.shortcutHeaderBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+  flex-wrap: wrap;
+  margin-bottom: var(--spacing-md);
+}
+
+.osToggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--color-border-default);
+  gap: 3px;
+}
+
+.osBtn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 14px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.osBtnActive {
+  background: var(--color-accent-primary);
+  color: #fff;
+}
+
+.ctaSecondaryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  border: 1px solid var(--color-border-medium);
+  transition: all 0.22s ease;
+}
+
+.ctaSecondaryBtn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
 }
 
 .section {
+  scroll-margin-top: 88px;
   margin-bottom: 60px;
 }
 
@@ -322,11 +391,22 @@
 }
 
 .guideFigure {
-  margin: 16px 0 10px;
-  border-radius: 12px;
+  margin: 18px 0 14px;
+  border-radius: 14px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(8, 11, 20, 0.72);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.34);
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.guideFigureClickable {
+  cursor: zoom-in;
+}
+
+.guideFigureClickable:hover {
+  border-color: rgba(79, 124, 255, 0.45);
+  transform: translateY(-1px);
 }
 
 .guideImage {
@@ -337,11 +417,291 @@
 
 .guideCaption {
   margin: 0;
-  padding: 10px 14px;
+  padding: 11px 16px;
   font-size: 13px;
   line-height: 1.55;
-  color: rgba(255, 255, 255, 0.52);
-  background: rgba(0, 0, 0, 0.24);
+  color: rgba(226, 232, 240, 0.72);
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.zoomHint {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: #5ac8fa;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+.headerControls {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.headerOsLabel {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.quickFlowGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 34px;
+}
+
+.quickFlowCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.quickFlowCard:hover {
+  background: rgba(0, 113, 227, 0.09);
+  border-color: rgba(0, 150, 255, 0.3);
+  transform: translateY(-2px);
+}
+
+.quickFlowStep {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #5ac8fa;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.quickFlowTitle {
+  font-size: 15px;
+  font-weight: 650;
+  color: #f3f5fa;
+}
+
+.quickFlowDesc {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.subSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.subSectionHeader .h3 {
+  margin: 0;
+}
+
+.tierTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: rgba(79, 124, 255, 0.14);
+  border: 1px solid rgba(79, 124, 255, 0.34);
+  color: #93c5fd;
+  white-space: nowrap;
+}
+
+.tierTagPro {
+  background: rgba(52, 211, 153, 0.12);
+  border-color: rgba(52, 211, 153, 0.35);
+  color: #6ee7b7;
+}
+
+.compareGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+  margin: 14px 0;
+}
+
+.compareCard {
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.compareCardAccent {
+  background: rgba(0, 82, 204, 0.08);
+  border-color: rgba(0, 150, 255, 0.24);
+}
+
+.compareCardTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14.5px;
+  font-weight: 650;
+  color: #f3f5fa;
+}
+
+.compareCardText {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.compareCardBest {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 12.5px;
+  color: #7dd3fc;
+}
+
+.calloutList {
+  margin: 14px 0;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: rgba(79, 124, 255, 0.06);
+  border: 1px solid rgba(79, 124, 255, 0.18);
+  display: grid;
+  gap: 10px;
+}
+
+.calloutItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.calloutDot {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(79, 124, 255, 0.22);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  color: #bfdbfe;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+
+.faqGrid {
+  display: grid;
+  gap: 14px;
+}
+
+.faqCard {
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.faqQ {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 650;
+  color: #f3f5fa;
+}
+
+.faqA {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.lightboxOverlay {
+  position: fixed;
+  border: 0;
+  margin: 0;
+  color: inherit;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(4, 7, 15, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  cursor: zoom-out;
+}
+
+.lightboxOverlay:not([open]) { display: none; }
+
+.lightboxInner {
+  max-width: min(1240px, 94vw);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  cursor: default;
+}
+
+.lightboxImg {
+  max-width: 100%;
+  max-height: calc(92vh - 56px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.72);
+}
+
+.lightboxFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: rgba(226, 232, 240, 0.82);
+  font-size: 13.5px;
+}
+
+.lightboxClose {
+  flex-shrink: 0;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lightboxClose:hover {
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .shortcutTable {
@@ -468,6 +828,10 @@
 
 .ctaWrap {
   margin-top: 16px;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 .ctaBtn {
@@ -494,7 +858,7 @@
   border-color: rgba(0, 150, 255, 0.45);
 }
 
-code {
+.page code {
   font-family: 'SF Mono', 'Cascadia Code', monospace;
   font-size: 0.88em;
   background: rgba(255, 255, 255, 0.07);
@@ -503,27 +867,28 @@ code {
   color: #5ac8fa;
 }
 
-strong {
+.page strong {
   color: rgba(255, 255, 255, 0.8);
 }
 
 @media (max-width: 1024px) {
-  .main {
-    padding-right: var(--spacing-4xl);
+  .contentLayout {
+    grid-template-columns: 1fr;
+    padding: 20px var(--spacing-2xl) 64px;
   }
 
-  .toc {
+  .tocAside {
     display: none;
   }
 }
 
 @media (max-width: 768px) {
   .header {
-    padding: 80px var(--spacing-lg) 40px;
+    padding: 88px var(--spacing-lg) 36px;
   }
 
-  .main {
-    padding: 20px var(--spacing-lg) 60px;
+  .contentLayout {
+    padding: 16px var(--spacing-lg) 60px;
   }
 
   .sectionHeader {
@@ -544,6 +909,16 @@ strong {
     grid-template-columns: 1fr;
   }
 
+  .quickFlowGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .guideCaption {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
   .shortcutRow {
     grid-template-columns: 1fr;
     gap: 6px;
@@ -553,3 +928,27 @@ strong {
     justify-self: start;
   }
 }
+
+.guideFigure:focus-visible, .lightboxClose:focus-visible, .osBtn:focus-visible {
+  outline: 2px solid #8edaff;
+  outline-offset: 3px;
+}
+
+@media (max-width: 620px) {
+  .lightboxOverlay { padding: 12px; }
+  .lightboxInner { max-height: 98dvh; max-width: 100%; }
+  .lightboxFooter { font-size: 12px; gap: 8px; }
+  .lightboxClose { padding-inline: 10px; }
+  .lightboxImg { max-height: calc(98dvh - 114px); }
+  .guideCaption { flex-wrap: wrap; gap: 6px; }
+  .quickFlowCard, .stepBody, .faqCard { min-width: 0; overflow-wrap: anywhere; }
+}
+
+.search { display: grid; gap: 12px; margin-bottom: 20px; }
+.search input {
+  width: 100%; padding: 13px 18px; font: inherit; color: inherit;
+  border-radius: 12px; background: rgba(120,145,179,.07); border: 1px solid rgba(120,145,179,.3);
+}
+.search div { display: flex; flex-wrap: wrap; gap: 12px; font-size: 14px; }
+.search a, .section a { color: #71cffe; }
+.search input:focus-visible { outline: 2px solid #71cffe; }

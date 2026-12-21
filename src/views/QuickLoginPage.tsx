@@ -1,25 +1,50 @@
-import { useState } from 'react'
-import { useNavigate, useSearchParams, Link } from 'react-router-dom'
-import { useAuth } from '../lib/authContext'
+import { useEffect, useState } from 'react'
+import { useSearchParams, Link } from 'react-router-dom'
+import { useAuth } from '../lib/useAuth'
 import { api } from '../lib/api'
-import { Background } from '../ui/Background'
+import { getErrorCode, getErrorMessage } from '../lib/errors'
 import { HomeNavbar } from '../ui/HomeNavbar'
 import styles from './quickLoginPage.module.css'
 
 export function QuickLoginPage() {
   const [searchParams] = useSearchParams()
   const code = searchParams.get('code') || ''
-  const navigate = useNavigate()
-  const { user, loading, login } = useAuth()
+  const [receipt, setReceipt] = useState<'waiting' | 'received' | 'expired' | 'unavailable'>('waiting')
+  const { user, loading, login, logout } = useAuth()
 
   const [authorizing, setAuthorizing] = useState(false)
   const [authorized, setAuthorized] = useState(false)
   const [error, setError] = useState('')
 
-  // Login form state (shown when user is not logged in)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [loginLoading, setLoginLoading] = useState(false)
+
+  useEffect(() => {
+    if (!authorized) return
+    const controller = new AbortController()
+    const deadline = Date.now() + 32_000
+    let timer: ReturnType<typeof setTimeout>
+    async function poll() {
+      try {
+        const result = await api.getAuthorizationState(code, controller.signal)
+        if (controller.signal.aborted) return
+        if (result.status !== 'waiting') {
+          setReceipt(result.status)
+          return
+        }
+      } catch {
+        if (controller.signal.aborted) return
+      }
+      if (Date.now() >= deadline) setReceipt('unavailable')
+      else timer = setTimeout(poll, 1500)
+    }
+    void poll()
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
+  }, [authorized, code])
 
   async function handleAuthorize() {
     if (!code) return
@@ -28,10 +53,8 @@ export function QuickLoginPage() {
     try {
       await api.authorizeClient(code)
       setAuthorized(true)
-      // Redirect to dashboard after a short delay
-      setTimeout(() => navigate('/dashboard'), 2000)
-    } catch (err: any) {
-      setError(err.message || '授权失败，请重试')
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, '授权失败，请重试'))
     } finally {
       setAuthorizing(false)
     }
@@ -43,32 +66,38 @@ export function QuickLoginPage() {
     setLoginLoading(true)
     try {
       await login(username, password)
-      // After login, user state will update and we'll show the authorize button
-    } catch (err: any) {
-      if (err.code === 'ACCOUNT_FROZEN') {
+      if (code) {
+        await api.authorizeClient(code)
+        setAuthorized(true)
+      }
+    } catch (err: unknown) {
+      if (getErrorCode(err) === 'ACCOUNT_FROZEN') {
         setError('账号已被冻结，请联系管理员')
       } else {
-        setError(err.message || '登录失败，请检查用户名和密码')
+        setError(getErrorMessage(err, '登录或授权失败，请重试'))
       }
     } finally {
       setLoginLoading(false)
     }
   }
 
-  // No code parameter — invalid access
+  async function handleSwitchAccount() {
+    setError('')
+    try { await logout() } catch { setError('退出登录尚未确认，请检查网络后重试。') }
+  }
+
   if (!code) {
     return (
       <div className={styles.page}>
-        <Background />
         <HomeNavbar minimal />
         <main className={styles.main}>
           <div className={styles.card}>
             <div className={styles.header}>
               <div className={styles.logoIcon}>
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-                  <path d="M2 17l10 5 10-5"/>
-                  <path d="M2 12l10 5 10-5"/>
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                  <path d="M2 17l10 5 10-5" />
+                  <path d="M2 12l10 5 10-5" />
                 </svg>
               </div>
               <h1 className={styles.title}>无效链接</h1>
@@ -83,20 +112,18 @@ export function QuickLoginPage() {
     )
   }
 
-  // Loading auth state
   if (loading) {
     return (
       <div className={styles.page}>
-        <Background />
         <HomeNavbar minimal />
         <main className={styles.main}>
           <div className={styles.card}>
             <div className={styles.header}>
               <div className={styles.logoIcon}>
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-                  <path d="M2 17l10 5 10-5"/>
-                  <path d="M2 12l10 5 10-5"/>
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                  <path d="M2 17l10 5 10-5" />
+                  <path d="M2 12l10 5 10-5" />
                 </svg>
               </div>
               <h1 className={styles.title}>加载中...</h1>
@@ -107,26 +134,26 @@ export function QuickLoginPage() {
     )
   }
 
-  // Authorized successfully
   if (authorized) {
     return (
       <div className={styles.page}>
-        <Background />
         <HomeNavbar minimal />
         <main className={styles.main}>
           <div className={styles.card}>
             <div className={styles.header}>
               <div className={styles.logoIcon}>
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M20 6L9 17l-5-5"/>
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M20 6L9 17l-5-5" />
                 </svg>
               </div>
-              <h1 className={styles.title}>授权成功</h1>
-              <p className={styles.subtitle}>客户端已登录，正在跳转到控制台...</p>
+              <h1 className={styles.title}>{receipt === 'received' ? '客户端已接收' : receipt === 'waiting' ? '授权成功' : '尚未确认接收'}</h1>
+              <p className={styles.subtitle} role="status">
+                {receipt === 'received' ? '请返回 Lucencia 客户端继续。' : receipt === 'waiting' ? '等待客户端领取授权，请保持客户端开启。'
+                  : '请先查看客户端。如果仍未登录，请从客户端重新发起快速登录。'}
+              </p>
             </div>
             <div className={styles.successBox}>
-              ✅ Lucencia 客户端已完成登录授权<br />
-              您可以返回客户端使用，或在此处管理账户。
+              <Link to="/dashboard" className={styles.link}>前往工作台</Link>
             </div>
           </div>
         </main>
@@ -134,20 +161,18 @@ export function QuickLoginPage() {
     )
   }
 
-  // User is logged in — show authorize button
   if (user) {
     return (
       <div className={styles.page}>
-        <Background />
         <HomeNavbar minimal />
         <main className={styles.main}>
           <div className={styles.card}>
             <div className={styles.header}>
               <div className={styles.logoIcon}>
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-                  <path d="M2 17l10 5 10-5"/>
-                  <path d="M2 12l10 5 10-5"/>
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                  <path d="M2 17l10 5 10-5" />
+                  <path d="M2 12l10 5 10-5" />
                 </svg>
               </div>
               <h1 className={styles.title}>授权客户端登录</h1>
@@ -162,11 +187,21 @@ export function QuickLoginPage() {
               {error && <div className={styles.error}>{error}</div>}
 
               <button
+                type="button"
                 className={styles.authorizeBtn}
                 onClick={handleAuthorize}
                 disabled={authorizing}
               >
                 {authorizing ? <span className={styles.spinner} /> : '授权登录'}
+              </button>
+
+              <button
+                type="button"
+                className={styles.switchAccountBtn}
+                onClick={handleSwitchAccount}
+                disabled={authorizing}
+              >
+                切换账号
               </button>
 
               <p className={styles.hint}>
@@ -179,19 +214,17 @@ export function QuickLoginPage() {
     )
   }
 
-  // User not logged in — show login form
   return (
     <div className={styles.page}>
-      <Background />
       <HomeNavbar minimal />
       <main className={styles.main}>
         <div className={styles.card}>
           <div className={styles.header}>
             <div className={styles.logoIcon}>
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-                <path d="M2 17l10 5 10-5"/>
-                <path d="M2 12l10 5 10-5"/>
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                <path d="M2 17l10 5 10-5" />
+                <path d="M2 12l10 5 10-5" />
               </svg>
             </div>
             <h1 className={styles.title}>快速登录</h1>
@@ -238,8 +271,11 @@ export function QuickLoginPage() {
             </button>
 
             <p className={styles.switchText}>
-              还没有账户？{' '}
-              <Link to={`/register`} className={styles.link}>立即注册</Link>
+              <Link to={`/forgot-password?redirect=${encodeURIComponent('/quick-login?code=' + encodeURIComponent(code))}`} className={styles.link}>忘记密码</Link>
+              {' · '}还没有账户？{' '}
+              <Link to={`/register?code=${encodeURIComponent(code)}`} className={styles.link}>
+                立即注册
+              </Link>
             </p>
           </form>
         </div>

@@ -2,52 +2,37 @@ import type { KnowledgeBrowseItem, KnowledgeCard, KnowledgeFolderLevel } from '.
 
 export type KnowledgeBrowseFilter = { h1: string | null; h2: string | null; h3: string | null }
 
-function groupByCategory(cards: KnowledgeCard[], level: KnowledgeFolderLevel): KnowledgeBrowseItem[] {
-  const groups = new Map<string, { title: string | null; count: number }>()
+const note = (data: KnowledgeCard): KnowledgeBrowseItem => ({ type: 'note', data, title: data.title, count: null })
 
+function groupByCategory(cards: KnowledgeCard[], level: KnowledgeFolderLevel) {
+  const groups = new Map<string | null, KnowledgeCard[]>()
   for (const card of cards) {
-    const value = card[level]
-    const key = value === null ? '___NULL___' : value
-    const group = groups.get(key)
-    if (group) group.count += 1
-    else groups.set(key, { title: value, count: 1 })
+    const heading = card[level]
+    const group = groups.get(heading)
+    if (group) group.push(card)
+    else groups.set(heading, [card])
   }
 
-  return Array.from(groups.values()).map((g) => ({ type: 'folder', level, title: g.title, count: g.count }))
+  const items: KnowledgeBrowseItem[] = []
+  for (const [title, entries] of groups) {
+    // A heading without a child note must not become an empty folder. In
+    // particular, a generated H3 question is already the title of its note.
+    if (!title || (entries.length === 1 && level !== 'h1')) {
+      for (const entry of entries) items.push(note(entry))
+    } else {
+      items.push({ type: 'folder', level, title, count: entries.length })
+    }
+  }
+  return items
 }
 
 export function getBrowseItems(cards: KnowledgeCard[], filter: KnowledgeBrowseFilter): KnowledgeBrowseItem[] {
-  let filtered = cards
-  if (filter.h1) filtered = filtered.filter((c) => c.h1 === filter.h1)
-  if (filter.h2) filtered = filtered.filter((c) => c.h2 === filter.h2)
-  if (filter.h3) filtered = filtered.filter((c) => c.h3 === filter.h3)
+  const filtered = cards.filter(c => (!filter.h1 || c.h1 === filter.h1)
+    && (!filter.h2 || c.h2 === filter.h2) && (!filter.h3 || c.h3 === filter.h3))
 
-  if (filtered.length === 0) return []
-
+  if (filtered.length <= 1) return filtered.map(note)
   if (!filter.h1) return groupByCategory(filtered, 'h1')
-
-  if (!filter.h2) {
-    const categories = groupByCategory(filtered, 'h2')
-    const hasValidH2 = categories.some((c) => c.type === 'folder' && c.title !== null && c.title !== '未分类')
-    if (hasValidH2 || categories.length > 1) {
-      return categories.map((c) => ({
-        ...c,
-        title: c.title || '（无二级标题）',
-      }))
-    }
-  }
-
-  if (!filter.h3) {
-    const categories = groupByCategory(filtered, 'h3')
-    const hasValidH3 = categories.some((c) => c.type === 'folder' && c.title !== null)
-    if (hasValidH3) {
-      return categories.map((c) => ({
-        ...c,
-        title: c.title || '（无三级标题）',
-      }))
-    }
-  }
-
-  return filtered.map((c) => ({ type: 'note', data: c, title: c.title, count: null }))
+  if (!filter.h2 && filtered.some(c => c.h2)) return groupByCategory(filtered, 'h2')
+  if (!filter.h3 && filtered.some(c => c.h3)) return groupByCategory(filtered, 'h3')
+  return filtered.map(note)
 }
-

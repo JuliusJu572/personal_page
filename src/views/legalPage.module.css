@@ -1,8 +1,8 @@
 .page {
   position: relative;
   min-height: 100vh;
-  background: #000;
-  color: rgba(255, 255, 255, 0.7);
+  background: transparent;
+  color: var(--color-text-secondary);
 }
 
 .header {

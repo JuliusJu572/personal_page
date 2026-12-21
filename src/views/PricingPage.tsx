@@ -1,14 +1,16 @@
-import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useState, useEffect, useRef } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Container } from '../ui/Container'
 import { Card } from '../ui/Card'
 import { Button } from '../ui/Button'
 import { Badge } from '../ui/Badge'
 import { HomeNavbar } from '../ui/HomeNavbar'
 import { HomeFooter } from '../ui/HomeFooter'
-import { useAuth } from '../lib/authContext'
+import { useAuth } from '../lib/useAuth'
 import { api } from '../lib/api'
-import type { PricingPlanApi } from '../lib/api'
+import { withRedirect } from '../lib/redirect'
+import { getErrorMessage } from '../lib/errors'
+import type { FeatureComparisonItem, PricingPlanApi, UpgradePreviewResponse } from '../lib/api'
 import styles from './pricingPage.module.css'
 
 function formatPrice(price: number) {
@@ -21,59 +23,109 @@ function formatNumber(n: number) {
 
 type BillingTab = 'subscription' | 'one_time'
 
+type EligibilityInfo = {
+  canPurchase: boolean
+  reason: string
+  isUpgrade: boolean
+  upgradePrice: number | null
+  isCurrent: boolean
+}
+
+type CheckoutPreview = {
+  plan: PricingPlanApi
+  planLabel: string
+  billingType: BillingTab
+  displayAmount: string
+  isUpgrade: boolean
+  upgradePreview: UpgradePreviewResponse | null
+  loadingPreview: boolean
+  previewError: string
+}
+
+const PLAN_NAME_MAP: Record<string, string> = {
+  free: '免费版',
+  normal: '普通版',
+  advanced: '进阶版',
+  premium: '高级版',
+  'onetime-normal': '普通版',
+  'onetime-advanced': '进阶版',
+  'onetime-premium': '高级版',
+}
+
 export function PricingPage() {
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const requestedPlan = params.get('plan')
+  const restored = useRef('')
+  const checkoutLock = useRef(false)
+  const [attempt, setAttempt] = useState(0)
+  const [purchaseError, setPurchaseError] = useState('')
   const [subscriptionPlans, setSubscriptionPlans] = useState<PricingPlanApi[]>([])
   const [onetimePlans, setOnetimePlans] = useState<PricingPlanApi[]>([])
+  const [featureComparison, setFeatureComparison] = useState<Record<string, FeatureComparisonItem>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [billingTab, setBillingTab] = useState<BillingTab>('subscription')
-  const [eligibility, setEligibility] = useState<Record<string, { canPurchase: boolean; reason: string; isUpgrade: boolean; upgradePrice: number | null; isCurrent: boolean }>>({})
+  const [billingTab, setBillingTab] = useState<BillingTab>(params.get('billing') === 'one_time' ? 'one_time' : 'subscription')
+  const [eligibility, setEligibility] = useState<Record<string, EligibilityInfo>>({})
+
+  const [pendingOrder, setPendingOrder] = useState<{
+    outTradeNo: string
+    planLabel: string
+    amount: string
+    payUrl: string
+    createdAt: string
+  } | null>(null)
+  const [cancellingOrder, setCancellingOrder] = useState(false)
+  const [checkoutPreview, setCheckoutPreview] = useState<CheckoutPreview | null>(null)
+  const [submittingPayment, setSubmittingPayment] = useState(false)
+  const [paymentModalError, setPaymentModalError] = useState('')
 
   useEffect(() => {
+    let cancelled = false
     api.getPricing()
       .then((data) => {
+        if (cancelled) return
+        if (!data.subscriptionPlans?.length || !Array.isArray(data.onetimePlans)) throw new Error('套餐清单暂时不可用')
+        setError('')
         setSubscriptionPlans(data.subscriptionPlans || [])
         setOnetimePlans(data.onetimePlans || [])
+        setFeatureComparison(data.featureComparison || {})
         setLoading(false)
       })
-      .catch((err) => {
-        setError(err.message || '获取定价信息失败')
+      .catch((err: unknown) => {
+        if (cancelled) return
+        setError(getErrorMessage(err, '获取定价信息失败'))
         setLoading(false)
       })
-  }, [])
+    return () => { cancelled = true }
+  }, [attempt])
 
   useEffect(() => {
     if (!user) return
+    let cancelled = false
     api.getEligibility()
       .then((data) => {
-        const map: Record<string, typeof eligibility[string]> = {}
+        if (cancelled) return
+        setPurchaseError('')
+        const map: Record<string, EligibilityInfo> = {}
         for (const p of data.plans) {
-          map[p.planId] = { canPurchase: p.canPurchase, reason: p.reason, isUpgrade: p.isUpgrade, upgradePrice: p.upgradePrice, isCurrent: p.isCurrent }
+          map[p.planId] = {
+            canPurchase: p.canPurchase,
+            reason: p.reason,
+            isUpgrade: p.isUpgrade,
+            upgradePrice: p.upgradePrice,
+            isCurrent: p.isCurrent,
+          }
         }
         setEligibility(map)
       })
-      .catch(() => {})
-  }, [user])
-
-  const [purchasing, setPurchasing] = useState<string | null>(null)
-  const [pendingOrder, setPendingOrder] = useState<{
-    outTradeNo: string; planLabel: string; amount: string; payUrl: string; createdAt: string
-  } | null>(null)
-  const [cancellingOrder, setCancellingOrder] = useState(false)
-  const [confirmOrder, setConfirmOrder] = useState<{
-    outTradeNo: string; planId: string; planLabel: string; amount: string; payUrl: string;
-    billingType: string; createdAt: string
-  } | null>(null)
-
-  // Check for pending orders
-  useEffect(() => {
-    if (!user) return
+      .catch(() => { if (!cancelled) setPurchaseError('暂时无法核对购买资格，请重试。') })
     api.getPendingOrder()
-      .then((data) => setPendingOrder(data.order || null))
-      .catch(() => {})
-  }, [user])
+      .then((data) => { if (!cancelled) setPendingOrder(data.order || null) })
+      .catch(() => { if (!cancelled) setError('暂时无法检查待支付订单。已付款请先在工作台查单。') })
+    return () => { cancelled = true }
+  }, [user, attempt])
 
   const handleCancelOrder = async () => {
     if (!pendingOrder) return
@@ -81,111 +133,125 @@ export function PricingPage() {
     try {
       await api.cancelOrder(pendingOrder.outTradeNo)
       setPendingOrder(null)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '取消订单失败')
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, '取消订单失败'))
     } finally {
       setCancellingOrder(false)
     }
   }
 
-  const handlePurchase = async (planId: string) => {
+  const activePlans = billingTab === 'subscription' ? subscriptionPlans : onetimePlans
+  const isOneTime = billingTab === 'one_time'
+
+  const handleOpenPreview = useCallback(async (plan: PricingPlanApi) => {
     if (!user) {
-      navigate('/login?redirect=/pricing')
+      navigate(withRedirect('/login', `/pricing?billing=${billingTab}&plan=${encodeURIComponent(plan.id)}`))
       return
     }
 
-    setPurchasing(planId)
+    setError('')
+    setPaymentModalError('')
+    const elig = eligibility[plan.id]
+    const isUpgrade = Boolean(!isOneTime && elig?.isUpgrade)
+    const fallbackAmount =
+      isUpgrade && elig?.upgradePrice != null
+        ? elig.upgradePrice.toFixed(2)
+        : String(plan.price)
+
+    setCheckoutPreview({
+      plan,
+      planLabel: PLAN_NAME_MAP[plan.id] || plan.id,
+      billingType: billingTab,
+      displayAmount: fallbackAmount,
+      isUpgrade,
+      upgradePreview: null,
+      loadingPreview: isUpgrade,
+      previewError: '',
+    })
+
+    if (isUpgrade) {
+      try {
+        const preview = await api.getUpgradePreview(plan.id)
+        setCheckoutPreview((prev) => {
+          if (!prev || prev.plan.id !== plan.id) return prev
+          const computedAmount =
+            preview.canUpgrade && preview.upgradePrice != null
+              ? preview.upgradePrice.toFixed(2)
+              : prev.displayAmount
+          return {
+            ...prev,
+            displayAmount: computedAmount,
+            upgradePreview: preview,
+            loadingPreview: false,
+            previewError: preview.canUpgrade ? '' : (preview.reason || '当前不可升级该套餐'),
+          }
+        })
+      } catch (err: unknown) {
+        setCheckoutPreview((prev) =>
+          prev && prev.plan.id === plan.id
+            ? {
+                ...prev,
+                loadingPreview: false,
+                previewError: getErrorMessage(err, '获取升级差价预览失败'),
+              }
+            : prev,
+        )
+      }
+    }
+  }, [navigate, user, billingTab, eligibility, isOneTime])
+
+  useEffect(() => {
+    if (authLoading || !user || !requestedPlan || !eligibility[requestedPlan] || restored.current === requestedPlan) return
+    const plan = activePlans.find(p => p.id === requestedPlan && p.payMode > 0)
+    if (!plan) return
+    restored.current = requestedPlan
+    if (eligibility[requestedPlan].canPurchase) void handleOpenPreview(plan)
+    else setPurchaseError(eligibility[requestedPlan].reason || '当前套餐不可购买')
+  }, [user, authLoading, activePlans, eligibility, requestedPlan, handleOpenPreview])
+
+  function changeTab(value: BillingTab) {
+    setBillingTab(value)
+    setParams({ billing: value }, { replace: true })
+  }
+
+  const handleConfirmPay = async () => {
+    if (!checkoutPreview || checkoutLock.current || checkoutPreview.loadingPreview || checkoutPreview.previewError) return
+    checkoutLock.current = true
+    setPaymentModalError('')
+    setSubmittingPayment(true)
     try {
-      const billingType = isOneTime ? 'one_time' : 'subscription'
-      const data = await api.createPayment(planId, billingType as 'subscription' | 'one_time')
+      const data = await api.createPayment(checkoutPreview.plan.id, checkoutPreview.billingType)
       if (data.payUrl) {
-        const elig = eligibility[planId]
-        const displayAmount = (elig?.isUpgrade && elig?.upgradePrice != null)
-          ? elig.upgradePrice.toFixed(2)
-          : String(activePlans.find(p => p.id === planId)?.price || '')
         setPendingOrder({
           outTradeNo: data.outTradeNo,
-          planLabel: planNameMap[planId] || planId,
-          amount: displayAmount,
+          planLabel: checkoutPreview.planLabel,
+          amount: checkoutPreview.displayAmount,
           payUrl: data.payUrl,
           createdAt: new Date().toISOString(),
         })
-        // Show confirmation modal instead of redirecting immediately
-        setConfirmOrder({
-          outTradeNo: data.outTradeNo,
-          planId,
-          planLabel: planNameMap[planId] || planId,
-          amount: displayAmount,
-          payUrl: data.payUrl,
-          billingType,
-          createdAt: new Date().toISOString(),
-        })
+        window.location.href = data.payUrl
+      } else {
+        setPaymentModalError('未收到支付链接。请先在工作台查看订单状态。')
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '创建订单失败')
+    } catch (err: unknown) {
+      setPaymentModalError(getErrorMessage(err, '创建支付订单失败，请重试'))
     } finally {
-      setPurchasing(null)
+      checkoutLock.current = false
+      setSubmittingPayment(false)
     }
   }
 
-  const handleConfirmPay = () => {
-    if (confirmOrder?.payUrl) {
-      window.location.href = confirmOrder.payUrl
-    }
+  const handleCloseModal = () => {
+    if (submittingPayment) return
+    if (requestedPlan) setParams({ billing: billingTab }, { replace: true })
+    setCheckoutPreview(null)
+    setPaymentModalError('')
   }
 
-  const handleCancelConfirm = () => {
-    setConfirmOrder(null)
-  }
-
-  const planNameMap: Record<string, string> = {
-    free: '免费版',
-    normal: '普通版',
-    advanced: '进阶版',
-    premium: '高级版',
-    'onetime-normal': '普通版',
-    'onetime-advanced': '进阶版',
-    'onetime-premium': '高级版',
-  }
-
-  // Featured models: highlighted + sorted to the top
-  const featuredModels = new Set([
-    'Qwen3.7-Flash',
-    'Qwen3.7-Max',
-    'Qwen3.8-Max',
-    'Qwen3.7-Plus',
-    'Claude-Sonnet-4.6',
-    'Claude-Haiku-4.5',
-    'Gemini-3.1-Pro',
-    'Gemini-3.1-Flash-Lite',
-    'Grok-4.1-Fast',
-    'GPT-5.4',
-    'GPT-5.4-Nano',
-  ])
-  const modelPriority: Record<string, number> = {
-    'Claude-Sonnet-4.6': 0,
-    'Gemini-3.1-Pro': 1,
-    'Qwen3.8-Max': 2,
-    'Qwen3.7-Max': 3,
-    'Qwen3.7-Plus': 4,
-  }
-  function sortModels(models: string[]) {
-    return [...models].sort((a, b) => {
-      const af = featuredModels.has(a)
-      const bf = featuredModels.has(b)
-      if (af !== bf) return af ? -1 : 1
-      if (af && bf) {
-        const pa = modelPriority[a] ?? 99
-        const pb = modelPriority[b] ?? 99
-        return pa - pb
-      }
-      return 0
-    })
-  }
-
-  // Pair subscription and one-time plans by payMode for unified rendering
-  const activePlans = billingTab === 'subscription' ? subscriptionPlans : onetimePlans
-  const isOneTime = billingTab === 'one_time'
+  const comparisonRows = Object.entries(featureComparison)
+  const onetimeBlocked = ['onetime-normal', 'onetime-advanced', 'onetime-premium'].every(
+    (id) => eligibility[id] && !eligibility[id].canPurchase,
+  )
 
   return (
     <div className={styles.pageShell}>
@@ -194,105 +260,88 @@ export function PricingPage() {
         <header className={styles.hero}>
           <div className={styles.bgGlow} />
           <div className={styles.heroContent}>
-            <h1 className={styles.title}>选择适合你的算力引擎</h1>
+            <h1 className={styles.title}>按使用频率选择套餐</h1>
             <p className={styles.subtitle}>
-              {isOneTime ? '即用即买，灵活释放潜能' : '每周自动充能，按需释放潜能'}
+              {isOneTime ? '即用即买，灵活应对单场重要会议或答辩' : '适合每周使用。按周分配点数，另设每月总上限。'}
             </p>
           </div>
         </header>
 
-        {loading && <p style={{ textAlign: 'center', color: 'rgba(255,255,255,0.5)' }}>加载中...</p>}
-        {error && <p style={{ textAlign: 'center', color: '#ff6b6b' }}>{error}</p>}
+        {loading && <p className={styles.statusText}>加载中…</p>}
+        {(error || purchaseError) && <div role="alert" className={styles.errorText}>{purchaseError || error}{' '}
+          <Button size="sm" variant="secondary" onClick={() => setAttempt(value => value + 1)}>重新加载</Button>
+        </div>}
 
-        {/* ── Pending Order Banner ── */}
-        {pendingOrder && (
-          <div style={{
-            margin: '0 auto 1.5rem',
-            maxWidth: '600px',
-            padding: '1rem 1.5rem',
-            borderRadius: '12px',
-            background: 'rgba(255, 170, 0, 0.1)',
-            border: '1px solid rgba(255, 170, 0, 0.3)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.75rem',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '1.1rem' }}>⏳</span>
-              <span style={{ color: 'rgba(255, 255, 255, 0.9)', fontWeight: 500 }}>
+        {user && pendingOrder && (
+          <div className={styles.pendingBanner}>
+            <div className={styles.pendingInfo}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+              <span>
                 您有一笔待支付订单：{pendingOrder.planLabel}（¥{pendingOrder.amount}）
               </span>
             </div>
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <a
-                href={pendingOrder.payUrl}
-                style={{
-                  padding: '0.5rem 1.25rem',
-                  borderRadius: '8px',
-                  background: '#ffaa00',
-                  color: '#000',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                  fontSize: '0.9rem',
-                }}
-              >
+            <div className={styles.pendingActions}>
+              <button type="button" className={styles.pendingCancelBtn} onClick={() => navigate('/payment/result?orderNo=' + encodeURIComponent(pendingOrder.outTradeNo))}>
+                查询支付状态
+              </button>
+              <a href={pendingOrder.payUrl} className={styles.pendingPayBtn}>
                 继续支付
               </a>
               <button
+                type="button"
                 onClick={handleCancelOrder}
                 disabled={cancellingOrder}
-                style={{
-                  padding: '0.5rem 1.25rem',
-                  borderRadius: '8px',
-                  background: 'rgba(255, 255, 255, 0.1)',
-                  color: 'rgba(255, 255, 255, 0.7)',
-                  border: '1px solid rgba(255, 255, 255, 0.2)',
-                  cursor: cancellingOrder ? 'not-allowed' : 'pointer',
-                  fontSize: '0.9rem',
-                }}
+                className={styles.pendingCancelBtn}
               >
-                {cancellingOrder ? '取消中...' : '取消订单'}
+                {cancellingOrder ? '取消中…' : '取消订单'}
               </button>
             </div>
           </div>
         )}
 
-        {/* ── Billing Mode Toggle ── */}
         {!loading && (
-          <div className={styles.billingToggle}>
+          <div className={styles.billingToggle} role="tablist" aria-label="计费方式">
             <button
+              type="button"
+              role="tab"
+              aria-selected={billingTab === 'subscription'}
               className={`${styles.billingToggleBtn} ${billingTab === 'subscription' ? styles.billingToggleBtnActive : ''}`}
-              onClick={() => setBillingTab('subscription')}
+              onClick={() => changeTab('subscription')}
             >
               月包制
             </button>
-            {(() => {
-              const onetimeBlocked = ['onetime-normal', 'onetime-advanced', 'onetime-premium'].every(
-                id => eligibility[id] && !eligibility[id].canPurchase
-              )
-              return (
-                <button
-                  className={`${styles.billingToggleBtn} ${billingTab === 'one_time' ? styles.billingToggleBtnActive : ''}`}
-                  onClick={() => setBillingTab('one_time')}
-                  title={onetimeBlocked ? '月包有效期内不可购买单次制' : ''}
-                >
-                  单次制{onetimeBlocked ? ' 🔒' : ''}
-                </button>
-              )
-            })()}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={billingTab === 'one_time'}
+              className={`${styles.billingToggleBtn} ${billingTab === 'one_time' ? styles.billingToggleBtnActive : ''}`}
+              onClick={() => changeTab('one_time')}
+              title={onetimeBlocked ? eligibility['onetime-normal']?.reason : ''}
+            >
+              <span>单次制</span>
+              {onetimeBlocked && (
+                <svg className={styles.lockIcon} width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+              )}
+            </button>
           </div>
         )}
 
-        {/* ── Plan Cards (shared layout) ── */}
         {!loading && activePlans.length > 0 && (
           <div className={`${styles.plansGrid} ${isOneTime ? styles.plansGrid3 : ''}`}>
             {activePlans.map((plan) => (
               <Card
                 key={plan.id}
+                data-plan-id={plan.id}
                 className={`${styles.planCard} ${plan.popular ? styles.planCardPopular : ''}`}
               >
                 {plan.popular && (
-                  <Badge tone="accent" className={styles.popularBadge}>最受欢迎</Badge>
+                  <Badge tone="accent" className={styles.popularBadge}>适合会议</Badge>
                 )}
                 {plan.overseasOnly && (
                   <Badge tone="warn" className={styles.overseasBadge}>仅海外用户可用</Badge>
@@ -303,13 +352,20 @@ export function PricingPage() {
                   </Badge>
                 )}
 
-                <div className={`${styles.planIconGroup} ${(plan.modelLogos?.length || 0) > 4 ? styles.planIconGroupGrid : ''}`}>
+                <div className={styles.planIconGroup}>
                   {(plan.modelLogos || []).map((logo) => (
-                    <img key={logo.alt} src={logo.src} alt={logo.alt} className={styles.planLogoImg} loading="lazy" title={logo.alt} />
+                    <img
+                      key={logo.alt}
+                      src={logo.src}
+                      alt={logo.alt}
+                      className={styles.planLogoImg}
+                      loading="lazy"
+                      title={logo.alt}
+                    />
                   ))}
                 </div>
 
-                <h2 className={styles.planName}>{planNameMap[plan.id] || plan.id}</h2>
+                <h2 className={styles.planName}>{PLAN_NAME_MAP[plan.id] || plan.id}</h2>
 
                 <div className={styles.priceRow}>
                   <span className={styles.price}>{formatPrice(plan.price)}</span>
@@ -365,7 +421,19 @@ export function PricingPage() {
                   const isFree = plan.payMode === 0
 
                   if (isFree) {
-                    const isCurrentFree = user && user.payMode === 0
+                    if (!user) {
+                      return (
+                        <Button
+                          variant="secondary"
+                          size="lg"
+                          className={styles.purchaseBtn}
+                          onClick={() => navigate('/register')}
+                        >
+                          免费注册体验
+                        </Button>
+                      )
+                    }
+                    const isCurrentFree = user.payMode === 0
                     return (
                       <Button
                         variant="secondary"
@@ -373,28 +441,29 @@ export function PricingPage() {
                         className={styles.purchaseBtn}
                         disabled
                       >
-                        {isCurrentFree ? '当前套餐' : (user ? '免费版' : '注册即享')}
+                        {isCurrentFree ? '当前套餐' : '免费版'}
                       </Button>
                     )
                   }
 
                   const elig = eligibility[plan.id]
-                  const disabled = purchasing === plan.id || (elig && !elig.canPurchase)
+                  const disabled = authLoading || Boolean(user && (!elig || !elig.canPurchase || pendingOrder))
                   const isCurrent = elig?.isCurrent
                   const isUpgrade = elig?.isUpgrade
 
                   let label = '立即购买'
-                  if (purchasing === plan.id) label = '正在跳转...'
+                  if (user && pendingOrder) label = '请先处理待支付订单'
+                  else if (user && !elig) label = '正在核对购买资格'
                   else if (isCurrent) label = '当前套餐'
                   else if (elig && !elig.canPurchase) label = elig.reason || '不可购买'
                   else if (isUpgrade && elig?.upgradePrice != null) label = `升级 ¥${elig.upgradePrice.toFixed(2)}`
 
                   return (
                     <Button
-                      variant={isCurrent ? 'secondary' : (plan.popular ? 'primary' : 'secondary')}
+                      variant={isCurrent ? 'secondary' : plan.popular ? 'primary' : 'secondary'}
                       size="lg"
                       className={styles.purchaseBtn}
-                      onClick={() => handlePurchase(plan.id)}
+                      onClick={() => handleOpenPreview(plan)}
                       disabled={disabled}
                       title={elig?.reason || ''}
                     >
@@ -407,69 +476,120 @@ export function PricingPage() {
           </div>
         )}
 
-        {/* ── Available Models per Tier (subscription only, same for one-time) ── */}
+        {!loading && comparisonRows.length > 0 && (
+          <section className={styles.comparisonSection} aria-labelledby="feature-comparison-heading">
+            <h2 id="feature-comparison-heading" className={styles.sectionHeading}>
+              套餐核心能力对比
+            </h2>
+            <div className={styles.comparisonTable}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>功能项</th>
+                    <th>普通版</th>
+                    <th>进阶版</th>
+                    <th>高级版</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {comparisonRows.map(([key, row]) => (
+                    <tr key={key}>
+                      <td className={styles.compLabel}>{row.label}</td>
+                      <td>{row.normal}</td>
+                      <td className={styles.compHighlight}>{row.advanced}</td>
+                      <td>{row.premium}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
         {!loading && subscriptionPlans.length > 0 && (
           <>
             <h2 className={styles.sectionHeading}>各套餐可用模型</h2>
             <div className={styles.modelGrid}>
-              {subscriptionPlans.filter(plan => (plan.models || []).length > 0 && plan.payMode !== 0).map((plan) => (
-                <div key={plan.id} className={styles.modelCard}>
-                  <h3 className={styles.modelCardTitle}>
-                    {planNameMap[plan.id] || plan.id}
-                  </h3>
-                  <ul className={styles.modelList}>
-                    {sortModels(plan.models || []).map((m, i) => (
-                      <li key={i} className={`${styles.modelItem} ${featuredModels.has(m) ? styles.modelItemFeatured : ''}`}>{m}</li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+              {subscriptionPlans
+                .filter((plan) => (plan.models || []).length > 0 && plan.payMode !== 0)
+                .map((plan) => (
+                  <div key={plan.id} className={styles.modelCard}>
+                    <h3 className={styles.modelCardTitle}>
+                      {PLAN_NAME_MAP[plan.id] || plan.id}
+                    </h3>
+                    <ul className={styles.modelList}>
+                      {(plan.models || []).map((m, i) => (
+                        <li
+                          key={i}
+                          className={`${styles.modelItem} ${plan.modelTier.includes(m) ? styles.modelItemFeatured : ''}`}
+                        >
+                          {m}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
             </div>
           </>
         )}
 
         <section className={styles.noteSection}>
           <p className={styles.noteText}>
-            订阅套餐按月计费，周额度于每周一自动刷新，月度限额于付费日重置。
+            月包按 30 天计费。北京时间每周一零点恢复周额度，每月 1 日零点同时恢复周额度和月额度。
+            周额度用尽后，可在月度限额内继续使用支持当前任务的基础模型。
             月包用户可随时升级更高套餐，剩余时间按比例折算为抵扣金额。
-            月包有效期内不可购买单次制，套餐过期后可自由选择任意计划。
-            单次付费模式在客户端激活后开始计时，不可暂停，到期后自动结束。
+            月包有效期内不可购买单次券。已有未激活的单次券，请先使用该券。
+            单次券在客户端确认激活后连续计时，到期或点数用完即结束。
           </p>
         </section>
 
-        {/* ── Order Confirmation Modal ── */}
-        {confirmOrder && user && (
-          <div className={styles.confirmOverlay} onClick={handleCancelConfirm}>
+        {checkoutPreview && user && (
+          <div className={styles.confirmOverlay} onClick={handleCloseModal} role="dialog" aria-modal="true" aria-label="订单确认">
             <Card variant="thick" className={styles.confirmModal} onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-              <h2 className={styles.confirmTitle}>订单确认</h2>
+              <h2 className={styles.confirmTitle}>
+                {checkoutPreview.isUpgrade ? '套餐升级确认' : '订单确认'}
+              </h2>
 
               <div className={styles.confirmBody}>
                 <div className={styles.confirmRow}>
                   <span className={styles.confirmLabel}>商品名称</span>
                   <span className={styles.confirmValue}>
-                    Lucencia {confirmOrder.planLabel}
-                    （{confirmOrder.billingType === 'subscription' ? '月包' : '单次'}）
+                    Lucencia {checkoutPreview.planLabel}
+                    （{checkoutPreview.billingType === 'subscription' ? '月包' : '单次'}）
                   </span>
                 </div>
                 <div className={styles.confirmDivider} />
 
-                <div className={styles.confirmRow}>
-                  <span className={styles.confirmLabel}>订单编号</span>
-                  <span className={styles.confirmValueMono}>{confirmOrder.outTradeNo}</span>
-                </div>
-                <div className={styles.confirmDivider} />
+                {checkoutPreview.isUpgrade && (
+                  <>
+                    <div className={styles.confirmRow}>
+                      <span className={styles.confirmLabel}>升级折算说明</span>
+                      <span className={styles.confirmValue}>
+                        {checkoutPreview.loadingPreview
+                          ? '正在计算差价…'
+                          : checkoutPreview.upgradePreview?.canUpgrade
+                            ? `当前剩余约 ${Math.round(checkoutPreview.upgradePreview.remainingDays ?? 0)} 天，已自动折算抵扣`
+                            : checkoutPreview.previewError || '按当前有效天数折算'}
+                      </span>
+                    </div>
+                    <div className={styles.confirmDivider} />
+                    {checkoutPreview.upgradePreview?.newExpiresAt && (
+                      <>
+                        <div className={styles.confirmRow}>
+                          <span className={styles.confirmLabel}>升级后到期日</span>
+                          <span className={styles.confirmValue}>
+                            {new Date(checkoutPreview.upgradePreview.newExpiresAt).toLocaleDateString('zh-CN')}
+                          </span>
+                        </div>
+                        <div className={styles.confirmDivider} />
+                      </>
+                    )}
+                  </>
+                )}
 
-                <div className={styles.confirmRow}>
-                  <span className={styles.confirmLabel}>下单时间</span>
-                  <span className={styles.confirmValue}>
-                    {new Date(confirmOrder.createdAt).toLocaleString('zh-CN', {
-                      year: 'numeric', month: '2-digit', day: '2-digit',
-                      hour: '2-digit', minute: '2-digit', second: '2-digit',
-                    })}
-                  </span>
-                </div>
-                <div className={styles.confirmDivider} />
-
+                {checkoutPreview.billingType === 'one_time' && <p className={styles.noteText}>
+                  确认激活后连续计时 {checkoutPreview.plan.durationDisplay}，共 {formatNumber(checkoutPreview.plan.quota || 0)} 点，不可暂停。
+                </p>}
                 <div className={styles.confirmRow}>
                   <span className={styles.confirmLabel}>购买用户</span>
                   <span className={styles.confirmValue}>{user.username}</span>
@@ -483,29 +603,39 @@ export function PricingPage() {
                 <div className={styles.confirmDivider} />
 
                 <div className={styles.confirmRow}>
-                  <span className={styles.confirmLabel}>交易网址</span>
-                  <span className={styles.confirmValueMono} style={{ fontSize: 'var(--font-size-xs)', wordBreak: 'break-all' }}>
-                    {window.location.origin}/pricing
-                  </span>
-                </div>
-                <div className={styles.confirmDivider} />
-
-                <div className={styles.confirmRow}>
                   <span className={styles.confirmLabel}>支付方式</span>
-                  <span className={styles.confirmValue}>支付宝</span>
+                  <span className={styles.confirmValue}>支付宝（确认后生成正式订单）</span>
                 </div>
               </div>
 
               <div className={styles.confirmTotal}>
-                <span className={styles.confirmTotalLabel}>实付金额</span>
-                <span className={styles.confirmTotalPrice}>¥{confirmOrder.amount}</span>
+                <span className={styles.confirmTotalLabel}>预计实付金额</span>
+                <span className={styles.confirmTotalPrice}>¥{checkoutPreview.displayAmount}</span>
               </div>
 
+              {(checkoutPreview.previewError || paymentModalError) && (
+                <p className={styles.modalError}>
+                  {paymentModalError || checkoutPreview.previewError}
+                </p>
+              )}
+
               <div className={styles.confirmActions}>
-                <Button variant="primary" size="lg" className={styles.confirmPayBtn} onClick={handleConfirmPay}>
-                  确认并前往支付
+                <Button
+                  variant="primary"
+                  size="lg"
+                  className={styles.confirmPayBtn}
+                  onClick={handleConfirmPay}
+                  disabled={submittingPayment || checkoutPreview.loadingPreview || Boolean(checkoutPreview.previewError)}
+                >
+                  {submittingPayment ? '正在创建订单…' : '确认并前往支付'}
                 </Button>
-                <Button variant="ghost" size="sm" className={styles.confirmCancelBtn} onClick={handleCancelConfirm}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={styles.confirmCancelBtn}
+                  onClick={handleCloseModal}
+                  disabled={submittingPayment}
+                >
                   取消
                 </Button>
               </div>

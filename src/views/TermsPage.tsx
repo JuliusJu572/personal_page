@@ -1,12 +1,10 @@
 import { HomeNavbar } from '../ui/HomeNavbar'
 import { HomeFooter } from '../ui/HomeFooter'
-import { Background } from '../ui/Background'
 import styles from './legalPage.module.css'
 
 export function TermsPage() {
   return (
     <div className={styles.page}>
-      <Background />
       <HomeNavbar />
       <header className={styles.header}>
         <div className={styles.headerBadge}>服务条款</div>

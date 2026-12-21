@@ -1,7 +1,7 @@
 .section {
   position: relative;
   padding: var(--spacing-5xl) var(--spacing-4xl);
-  max-width: 1100px;
+  max-width: 1140px;
   margin: 0 auto;
 }
 
@@ -16,7 +16,7 @@
 
 .subtitle {
   font-size: var(--font-size-base);
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   text-align: center;
   margin: 0 0 var(--spacing-4xl);
 }
@@ -29,10 +29,10 @@
 
 .card {
   padding: var(--spacing-2xl) var(--spacing-xl);
-  background: rgba(255, 255, 255, 0.03);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--glass-bg-regular);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-border-thin);
   border-radius: var(--radius-2xl);
   text-align: center;
   transition: all 0.3s ease;
@@ -40,28 +40,42 @@
   flex-direction: column;
   align-items: center;
   gap: var(--spacing-md);
+  box-shadow: var(--depth-sm), var(--inner-glow-light);
 }
 
 .card:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(var(--color-accent-primary-rgb), 0.3);
   transform: translateY(-4px);
 }
 
 .iconWrap {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
   line-height: 1;
 }
 
-.iconShield { background: rgba(0,114,227,0.12); border: 1px solid rgba(0,114,227,0.2); }
-.iconKey { background: rgba(0,200,83,0.12); border: 1px solid rgba(0,200,83,0.2); }
-.iconGlobeSeg { background: rgba(90,200,250,0.12); border: 1px solid rgba(90,200,250,0.2); }
+.iconShield {
+  background: rgba(var(--color-accent-primary-rgb), 0.14);
+  border: 1px solid rgba(var(--color-accent-primary-rgb), 0.3);
+  color: #8AB4FF;
+}
+
+.iconKey {
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.28);
+  color: #4ADE80;
+}
+
+.iconGlobeSeg {
+  background: rgba(var(--color-accent-secondary-rgb), 0.12);
+  border: 1px solid rgba(var(--color-accent-secondary-rgb), 0.28);
+  color: var(--color-accent-secondary);
+}
 
 .cardTitle {
   font-size: var(--font-size-lg);

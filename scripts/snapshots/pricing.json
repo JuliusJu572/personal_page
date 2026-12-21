@@ -1,0 +1,374 @@
+{
+  "success": true,
+  "version": 5,
+  "subscriptionPlans": [
+    {
+      "id": "free",
+      "payMode": 0,
+      "billingType": "subscription",
+      "price": 0,
+      "weeklyQuota": 20000,
+      "monthlyLimit": 100000,
+      "tagline": "注册即可体验文字与语音辅助",
+      "modelTier": "Qwen3.7-Flash",
+      "icon": "/Qwen.png",
+      "modelLogos": [
+        {
+          "src": "/Qwen.png",
+          "alt": "Qwen3.7"
+        }
+      ],
+      "models": [
+        "Qwen3.7-Flash",
+        "Qwen3-ASR-Flash",
+        "Qwen-VL-OCR"
+      ],
+      "features": [
+        "默认模型 Qwen3.7-Flash",
+        "屏幕文字识别",
+        "手动录音转写"
+      ],
+      "limitations": [
+        "不含连续监听",
+        "不含资料解析"
+      ],
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "ocr": true,
+        "transcription": true,
+        "continuousListen": false,
+        "documentParsing": false
+      },
+      "popular": false
+    },
+    {
+      "id": "normal",
+      "payMode": 1,
+      "billingType": "subscription",
+      "price": 69,
+      "weeklyQuota": 500000,
+      "monthlyLimit": 2500000,
+      "tagline": "日常问答与轻量学习",
+      "modelTier": "Qwen3.7-Flash",
+      "icon": "/Qwen.png",
+      "modelLogos": [
+        {
+          "src": "/Qwen.png",
+          "alt": "Qwen3.7"
+        }
+      ],
+      "models": [
+        "Qwen3.7-Flash",
+        "Qwen3-ASR-Flash",
+        "Qwen-VL-OCR"
+      ],
+      "features": [
+        "默认模型 Qwen3.7-Flash",
+        "屏幕文字识别",
+        "手动录音转写"
+      ],
+      "limitations": [
+        "不含连续监听",
+        "不含资料解析"
+      ],
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "ocr": true,
+        "transcription": true,
+        "continuousListen": false,
+        "documentParsing": false
+      },
+      "popular": false
+    },
+    {
+      "id": "advanced",
+      "payMode": 2,
+      "billingType": "subscription",
+      "price": 169,
+      "weeklyQuota": 1000000,
+      "monthlyLimit": 5000000,
+      "tagline": "结合资料进行会议讨论与演练",
+      "modelTier": "Qwen3.7-Max / Qwen3.7-Plus",
+      "icon": "/Qwen.png",
+      "modelLogos": [
+        {
+          "src": "/Qwen.png",
+          "alt": "Qwen3.7"
+        }
+      ],
+      "models": [
+        "Qwen3.7-Flash",
+        "Qwen3-ASR-Flash",
+        "Qwen-VL-OCR",
+        "Qwen3.7-Max",
+        "Qwen3.8-Max",
+        "Qwen3.7-Plus",
+        "DeepSeek-V3.2"
+      ],
+      "features": [
+        "默认模型 Qwen3.7-Max、Qwen3.7-Plus",
+        "屏幕文字识别",
+        "手动录音和双通道连续监听",
+        "资料解析与上下文引用"
+      ],
+      "limitations": [],
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "ocr": true,
+        "transcription": true,
+        "continuousListen": true,
+        "documentParsing": true
+      },
+      "popular": true
+    },
+    {
+      "id": "premium",
+      "payMode": 3,
+      "billingType": "subscription",
+      "price": 269,
+      "weeklyQuota": 2000000,
+      "monthlyLimit": 10000000,
+      "tagline": "高频使用与多模型选择",
+      "modelTier": "Qwen3.7-Max / Qwen3.7-Plus",
+      "icon": "/Qwen.png",
+      "modelLogos": [
+        {
+          "src": "/Qwen.png",
+          "alt": "Qwen3.7"
+        },
+        {
+          "src": "/Claude.png",
+          "alt": "Claude"
+        },
+        {
+          "src": "/gemini-ai.png",
+          "alt": "Gemini"
+        },
+        {
+          "src": "/Grok.png",
+          "alt": "Grok"
+        },
+        {
+          "src": "/ChatGPT.png",
+          "alt": "GPT"
+        }
+      ],
+      "models": [
+        "Qwen3.7-Flash",
+        "Qwen3-ASR-Flash",
+        "Qwen-VL-OCR",
+        "Qwen3.7-Max",
+        "Qwen3.8-Max",
+        "Qwen3.7-Plus",
+        "DeepSeek-V3.2",
+        "Claude-Sonnet-4.6",
+        "Claude-Haiku-4.5",
+        "Gemini-3.1-Pro",
+        "Gemini-3.1-Flash-Lite",
+        "Grok-4.1-Fast",
+        "GPT-5.4",
+        "GPT-5.4-Nano"
+      ],
+      "features": [
+        "默认模型 Qwen3.7-Max、Qwen3.7-Plus",
+        "屏幕文字识别",
+        "手动录音和双通道连续监听",
+        "资料解析与上下文引用"
+      ],
+      "limitations": [],
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "ocr": true,
+        "transcription": true,
+        "continuousListen": true,
+        "documentParsing": true
+      },
+      "popular": false
+    }
+  ],
+  "onetimePlans": [
+    {
+      "id": "onetime-normal",
+      "payMode": 1,
+      "billingType": "one_time",
+      "price": 39,
+      "quota": 500000,
+      "durationSeconds": 7200,
+      "durationDisplay": "2小时",
+      "tagline": "日常问答与轻量学习",
+      "modelTier": "Qwen3.7-Flash",
+      "icon": "/Qwen.png",
+      "modelLogos": [
+        {
+          "src": "/Qwen.png",
+          "alt": "Qwen3.7"
+        }
+      ],
+      "models": [
+        "Qwen3.7-Flash",
+        "Qwen3-ASR-Flash",
+        "Qwen-VL-OCR"
+      ],
+      "features": [
+        "手动激活后开始计时，计时不可暂停",
+        "默认模型 Qwen3.7-Flash",
+        "屏幕文字识别",
+        "手动录音转写"
+      ],
+      "limitations": [
+        "不含连续监听",
+        "不含资料解析"
+      ],
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "ocr": true,
+        "transcription": true,
+        "continuousListen": false,
+        "documentParsing": false
+      },
+      "popular": false
+    },
+    {
+      "id": "onetime-advanced",
+      "payMode": 2,
+      "billingType": "one_time",
+      "price": 89,
+      "quota": 1000000,
+      "durationSeconds": 7200,
+      "durationDisplay": "2小时",
+      "tagline": "结合资料进行会议讨论与演练",
+      "modelTier": "Qwen3.7-Max / Qwen3.7-Plus",
+      "icon": "/Qwen.png",
+      "modelLogos": [
+        {
+          "src": "/Qwen.png",
+          "alt": "Qwen3.7"
+        }
+      ],
+      "models": [
+        "Qwen3.7-Flash",
+        "Qwen3-ASR-Flash",
+        "Qwen-VL-OCR",
+        "Qwen3.7-Max",
+        "Qwen3.8-Max",
+        "Qwen3.7-Plus",
+        "DeepSeek-V3.2"
+      ],
+      "features": [
+        "手动激活后开始计时，计时不可暂停",
+        "默认模型 Qwen3.7-Max、Qwen3.7-Plus",
+        "屏幕文字识别",
+        "手动录音和双通道连续监听",
+        "资料解析与上下文引用"
+      ],
+      "limitations": [],
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "ocr": true,
+        "transcription": true,
+        "continuousListen": true,
+        "documentParsing": true
+      },
+      "popular": false
+    },
+    {
+      "id": "onetime-premium",
+      "payMode": 3,
+      "billingType": "one_time",
+      "price": 139,
+      "quota": 2000000,
+      "durationSeconds": 7200,
+      "durationDisplay": "2小时",
+      "tagline": "高频使用与多模型选择",
+      "modelTier": "Qwen3.7-Max / Qwen3.7-Plus",
+      "icon": "/Qwen.png",
+      "modelLogos": [
+        {
+          "src": "/Qwen.png",
+          "alt": "Qwen3.7"
+        },
+        {
+          "src": "/Claude.png",
+          "alt": "Claude"
+        },
+        {
+          "src": "/gemini-ai.png",
+          "alt": "Gemini"
+        },
+        {
+          "src": "/Grok.png",
+          "alt": "Grok"
+        },
+        {
+          "src": "/ChatGPT.png",
+          "alt": "GPT"
+        }
+      ],
+      "models": [
+        "Qwen3.7-Flash",
+        "Qwen3-ASR-Flash",
+        "Qwen-VL-OCR",
+        "Qwen3.7-Max",
+        "Qwen3.8-Max",
+        "Qwen3.7-Plus",
+        "DeepSeek-V3.2",
+        "Claude-Sonnet-4.6",
+        "Claude-Haiku-4.5",
+        "Gemini-3.1-Pro",
+        "Gemini-3.1-Flash-Lite",
+        "Grok-4.1-Fast",
+        "GPT-5.4",
+        "GPT-5.4-Nano"
+      ],
+      "features": [
+        "手动激活后开始计时，计时不可暂停",
+        "默认模型 Qwen3.7-Max、Qwen3.7-Plus",
+        "屏幕文字识别",
+        "手动录音和双通道连续监听",
+        "资料解析与上下文引用"
+      ],
+      "limitations": [],
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "ocr": true,
+        "transcription": true,
+        "continuousListen": true,
+        "documentParsing": true
+      },
+      "popular": false
+    }
+  ],
+  "resetPolicy": {
+    "timeZone": "Asia/Shanghai",
+    "weekly": "monday",
+    "monthly": "first_day",
+    "weeklyAlsoOnMonthStart": true
+  },
+  "featureComparison": {
+    "recording": {
+      "label": "录音模式",
+      "normal": "手动录音",
+      "advanced": "手动录音和连续监听",
+      "premium": "手动录音和连续监听"
+    },
+    "docParsing": {
+      "label": "资料解析",
+      "normal": "不支持",
+      "advanced": "支持",
+      "premium": "支持"
+    },
+    "models": {
+      "label": "默认模型",
+      "normal": "Qwen3.7-Flash",
+      "advanced": "Qwen3.7-Max / Qwen3.7-Plus",
+      "premium": "Qwen3.7-Max / Qwen3.7-Plus"
+    }
+  }
+}

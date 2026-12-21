@@ -1,3 +1,5 @@
+import { api, type CardWrite } from '../lib/api'
+
 export type KnowledgeDraftMeta = { id: string; name: string; updatedAt: number }
 export type KnowledgeDraft = KnowledgeDraftMeta & { markdown: string }
 
@@ -6,7 +8,7 @@ export type KnowledgeDraftHistoryItem = { savedAt: number; markdown: string }
 export type KnowledgePublishedMeta = { id: string; name: string; updatedAt: number }
 export type KnowledgePublished = KnowledgePublishedMeta & { markdown: string }
 
-export type SavedKnowledgeCardMeta = { id: string; name: string; createdAt: number; updatedAt: number }
+export type SavedKnowledgeCardMeta = { version: number; id: string; name: string; createdAt: number; updatedAt: number }
 export type SavedKnowledgeCard = SavedKnowledgeCardMeta & { markdown: string }
 
 let _userId: string | null = null
@@ -25,8 +27,6 @@ const KEY = {
   draftHistory: (id: string) => `${prefix()}draftHistory:${id}`,
   published: () => `${prefix()}published`,
   publishedItem: (id: string) => `${prefix()}published:${id}`,
-  savedCards: () => `${prefix()}savedCards`,
-  savedCard: (id: string) => `${prefix()}savedCard:${id}`,
 } as const
 
 function safeJsonParse<T>(value: string | null): T | null {
@@ -61,6 +61,24 @@ export function loadDraft(id: string): KnowledgeDraft | null {
   return { ...meta, markdown }
 }
 
+// A quota error must not leave a dangling record in the local index.
+function writeLocal(entries: [string, string][]) {
+  const originals: [string, string | null][] = []
+  try {
+    for (const [key, value] of entries) {
+      const previous = localStorage.getItem(key)
+      localStorage.setItem(key, value)
+      originals.push([key, previous])
+    }
+  } catch (error) {
+    for (const [key, value] of originals.reverse()) {
+      if (value === null) localStorage.removeItem(key)
+      else localStorage.setItem(key, value)
+    }
+    throw error
+  }
+}
+
 export function createDraft(markdown: string, name?: string): KnowledgeDraft {
   if (typeof window === 'undefined') {
     return { id: uuid(), name: name ?? '新草稿', updatedAt: Date.now(), markdown }
@@ -75,9 +93,10 @@ export function createDraft(markdown: string, name?: string): KnowledgeDraft {
   }
 
   const metas = listDraftMetas().filter((d) => d.id !== id)
-  window.localStorage.setItem(KEY.drafts(), JSON.stringify([meta, ...metas]))
-  window.localStorage.setItem(KEY.draft(id), markdown)
-  window.localStorage.setItem(KEY.draftHistory(id), JSON.stringify([] satisfies KnowledgeDraftHistoryItem[]))
+  writeLocal([
+    [KEY.draft(id), markdown], [KEY.draftHistory(id), '[]'],
+    [KEY.drafts(), JSON.stringify([meta, ...metas])],
+  ])
 
   return { ...meta, markdown }
 }
@@ -85,9 +104,9 @@ export function createDraft(markdown: string, name?: string): KnowledgeDraft {
 export function saveDraft(id: string, markdown: string, updates?: { name?: string }) {
   if (typeof window === 'undefined') return
 
-  const now = Date.now()
   const metas = listDraftMetas()
   const existing = metas.find((d) => d.id === id)
+  const now = Math.max(Date.now(), (existing?.updatedAt ?? 0) + 1)
   const nextMeta: KnowledgeDraftMeta = {
     id,
     name: (updates?.name ?? existing?.name ?? '草稿').trim() || '草稿',
@@ -95,16 +114,24 @@ export function saveDraft(id: string, markdown: string, updates?: { name?: strin
   }
 
   const nextMetas = sortByUpdatedDesc([nextMeta, ...metas.filter((d) => d.id !== id)])
-  window.localStorage.setItem(KEY.drafts(), JSON.stringify(nextMetas))
-
-  window.localStorage.setItem(KEY.draft(id), markdown)
-
   const history = listDraftHistory(id)
+  const previous = window.localStorage.getItem(KEY.draft(id))
+  // The first edit of an imported file must retain its original version too.
+  const previousVersions = previous !== null && existing && previous !== markdown
+    ? [{ savedAt: Math.min(now - 1, existing.updatedAt), markdown: previous }, ...history.filter(h => h.markdown !== previous)]
+    : history
   const nextHistory: KnowledgeDraftHistoryItem[] = [
     { savedAt: now, markdown },
-    ...history.filter((h) => h.markdown !== markdown).slice(0, 29),
-  ]
-  window.localStorage.setItem(KEY.draftHistory(id), JSON.stringify(nextHistory))
+    ...previousVersions.filter((h) => h.markdown !== markdown).slice(0, 29),
+  ].map((item, index, versions) => {
+    const last = versions[index - 1]
+    if (last && item.savedAt >= last.savedAt) item.savedAt = last.savedAt - 1
+    return item
+  })
+  writeLocal([
+    [KEY.draft(id), markdown], [KEY.draftHistory(id), JSON.stringify(nextHistory)],
+    [KEY.drafts(), JSON.stringify(nextMetas)],
+  ])
 }
 
 export function deleteDraft(id: string) {
@@ -151,55 +178,60 @@ export function publishFromDraft(draft: KnowledgeDraft, updates?: { name?: strin
 
   const metas = listPublishedMetas()
   const nextMetas = sortByUpdatedDesc([meta, ...metas])
-  window.localStorage.setItem(KEY.published(), JSON.stringify(nextMetas))
-  window.localStorage.setItem(KEY.publishedItem(id), draft.markdown)
+  writeLocal([[KEY.publishedItem(id), draft.markdown], [KEY.published(), JSON.stringify(nextMetas)]])
   return { ...meta, markdown: draft.markdown }
 }
 
 export async function listSavedCardMetas(): Promise<SavedKnowledgeCardMeta[]> {
-  try {
-    const { api } = await import('../lib/api')
-    const res = await api.listKnowledgeCards()
-    return res.cards
-  } catch {
-    return []
-  }
+  const res = await api.listKnowledgeCards()
+  if (!Array.isArray(res.cards)) throw new Error('云端卡片列表不完整')
+  return res.cards
 }
 
-export async function loadSavedCard(id: string): Promise<SavedKnowledgeCard | null> {
+export async function loadSavedCard(id: string): Promise<SavedKnowledgeCard> {
+  const { card } = await api.getKnowledgeCard(id)
+  if (!card || card.id !== id || typeof card.markdown !== 'string') throw new Error('未能读取卡片内容')
+  return card
+}
+
+export async function saveKnowledgeCard(markdown: string, name: string, write: CardWrite): Promise<SavedKnowledgeCard> {
+  const { card } = await api.saveKnowledgeCard(markdown, name, write)
+  if (!card?.id) throw new Error('未收到保存确认，请重试')
+  return card
+}
+
+export async function updateSavedCard(id: string, markdown: string, name: string, write: CardWrite): Promise<SavedKnowledgeCard> {
+  const { card } = await api.updateKnowledgeCard(id, markdown, name, write)
+  if (!card || card.id !== id) throw new Error('未收到更新确认，请重试')
+  return card
+}
+
+export async function deleteSavedCard(id: string, write: CardWrite) {
+  return api.deleteKnowledgeCard(id, write)
+}
+
+export type RetryDraft = {
+  name: string
+  markdown: string
+  id: string | null
+  version?: number
+  operationId: string
+}
+
+export const retryKey = (owner: string) => `knowledgeCards:u${owner}:pending`
+
+export function readRetry(owner: string): RetryDraft | null {
   try {
-    const { api } = await import('../lib/api')
-    const res = await api.getKnowledgeCard(id)
-    return res.card
+    const item = safeJsonParse<RetryDraft>(sessionStorage.getItem(retryKey(owner)))
+    return item && typeof item.markdown === 'string' && item.operationId ? item : null
   } catch {
     return null
   }
 }
 
-export async function saveKnowledgeCard(markdown: string, name: string): Promise<SavedKnowledgeCard | null> {
-  try {
-    const { api } = await import('../lib/api')
-    const res = await api.saveKnowledgeCard(markdown, name)
-    return res.card
-  } catch {
-    return null
-  }
-}
-
-export async function updateSavedCard(id: string, markdown: string, name?: string): Promise<void> {
-  try {
-    const { api } = await import('../lib/api')
-    await api.updateKnowledgeCard(id, markdown, name)
-  } catch {
-    // silent
-  }
-}
-
-export async function deleteSavedCard(id: string): Promise<void> {
-  try {
-    const { api } = await import('../lib/api')
-    await api.deleteKnowledgeCard(id)
-  } catch {
-    // silent
-  }
+export function retryDraft(owner: string, value: Omit<RetryDraft, 'operationId'>, previous?: RetryDraft | null) {
+  const last = previous || readRetry(owner)
+  if (last && last.name === value.name && last.markdown === value.markdown
+    && last.id === value.id && last.version === value.version) return last
+  return { ...value, operationId: crypto.randomUUID() }
 }

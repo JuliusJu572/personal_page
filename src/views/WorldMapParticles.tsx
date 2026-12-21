@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react'
+import { useEffect, useRef } from 'react'
 import styles from './worldMapParticles.module.css'
 
 interface Particle {
@@ -44,11 +44,11 @@ const WORLD_MAP_POINTS: Array<[number, number]> = [
 ]
 
 const COLORS = [
-  'rgba(0,114,227,',
-  'rgba(90,200,250,',
-  'rgba(100,180,255,',
-  'rgba(0,150,255,',
-  'rgba(255,255,255,',
+  'rgba(79,124,255,',
+  'rgba(34,211,238,',
+  'rgba(99,102,241,',
+  'rgba(56,189,248,',
+  'rgba(245,247,250,',
 ]
 
 function generateParticles(width: number, height: number, density: number = 1): Particle[] {
@@ -66,22 +66,24 @@ function generateParticles(width: number, height: number, density: number = 1): 
         y: py * scaleY + offsetY,
         baseX: px * scaleX + offsetX,
         baseY: py * scaleY + offsetY,
-        baseAlpha: 0.2 + Math.random() * 0.6,
+        baseAlpha: 0.2 + Math.random() * 0.55,
         phase: Math.random() * Math.PI * 2,
-        speed: 0.5 + Math.random() * 1.5,
-        size: 0.8 + Math.random() * 1.8,
+        speed: 0.5 + Math.random() * 1.4,
+        size: 0.8 + Math.random() * 1.7,
         colorType: Math.random() < 0.08 ? 4 : Math.floor(Math.random() * 4),
       })
     }
   }
 
-  for (let i = 0; i < Math.floor(80 * density); i++) {
+  for (let i = 0; i < Math.floor(75 * density); i++) {
+    const rx = Math.random() * width
+    const ry = Math.random() * height
     particles.push({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      baseX: Math.random() * width,
-      baseY: Math.random() * height,
-      baseAlpha: 0.05 + Math.random() * 0.15,
+      x: rx,
+      y: ry,
+      baseX: rx,
+      baseY: ry,
+      baseAlpha: 0.05 + Math.random() * 0.14,
       phase: Math.random() * Math.PI * 2,
       speed: 0.3 + Math.random() * 0.8,
       size: 0.5 + Math.random() * 1,
@@ -95,90 +97,120 @@ function generateParticles(width: number, height: number, density: number = 1): 
 export function WorldMapParticles() {
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const particlesRef = useRef<Particle[]>([])
-  const animFrameRef = useRef<number>(0)
-  const visibleRef = useRef(true)
 
-  const draw = useCallback(() => {
+  useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || !visibleRef.current) return
-
+    if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    const dpr = window.devicePixelRatio || 1
-    const rect = canvas.getBoundingClientRect()
-    const w = rect.width * dpr
-    const h = rect.height * dpr
+    let width = 0
+    let height = 0
+    let particles: Particle[] = []
+    let animFrame = 0
+    let isRunning = false
 
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w
-      canvas.height = h
-      ctx.scale(dpr, dpr)
-
+    const updateSize = () => {
+      const rect = canvas.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      width = rect.width
+      height = rect.height
+      canvas.width = Math.round(width * dpr)
+      canvas.height = Math.round(height * dpr)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       const isMobile = window.innerWidth < 768
-      particlesRef.current = generateParticles(rect.width, rect.height, isMobile ? 0.5 : 1)
+      particles = generateParticles(width, height, isMobile ? 0.5 : 1)
     }
 
-    ctx.clearRect(0, 0, rect.width, rect.height)
-
-    const time = Date.now() * 0.001
-    const particles = particlesRef.current
-
-    for (const p of particles) {
-      const floatX = Math.sin(time * p.speed + p.phase) * 1.5
-      const floatY = Math.cos(time * p.speed * 0.7 + p.phase) * 1.5
-      p.x = p.baseX + floatX
-      p.y = p.baseY + floatY
-
-      let alpha = p.baseAlpha * (0.5 + 0.5 * Math.sin(time * p.speed * 1.3 + p.phase))
-
-      if (p.colorType === 4 && Math.sin(time * 2 + p.phase * 3) > 0.7) {
-        alpha = Math.min(1, alpha * 2.5)
+    const draw = () => {
+      if (!isRunning || document.hidden) {
+        isRunning = false
+        return
       }
 
-      ctx.beginPath()
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2)
-      ctx.fillStyle = COLORS[p.colorType] + alpha.toFixed(3) + ')'
-      ctx.fill()
-    }
+      if (width > 0 && height > 0) {
+        ctx.clearRect(0, 0, width, height)
+        const time = Date.now() * 0.001
 
-    ctx.strokeStyle = 'rgba(0,114,227,0.03)'
-    ctx.lineWidth = 0.5
-    for (let i = 0; i < particles.length; i += 3) {
-      const p1 = particles[i]
-      for (let j = i + 1; j < Math.min(i + 6, particles.length); j += 2) {
-        const p2 = particles[j]
-        const dx = p1.x - p2.x
-        const dy = p1.y - p2.y
-        const dist = dx * dx + dy * dy
-        if (dist < 900 && dist > 25) {
+        for (const p of particles) {
+          p.x = p.baseX + Math.sin(time * p.speed + p.phase) * 1.5
+          p.y = p.baseY + Math.cos(time * p.speed * 0.7 + p.phase) * 1.5
+
+          let alpha = p.baseAlpha * (0.5 + 0.5 * Math.sin(time * p.speed * 1.3 + p.phase))
+          if (p.colorType === 4 && Math.sin(time * 2 + p.phase * 3) > 0.7) {
+            alpha = Math.min(1, alpha * 2.4)
+          }
+
           ctx.beginPath()
-          ctx.moveTo(p1.x, p1.y)
-          ctx.lineTo(p2.x, p2.y)
-          ctx.stroke()
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2)
+          ctx.fillStyle = `${COLORS[p.colorType]}${alpha.toFixed(3)})`
+          ctx.fill()
+        }
+
+        ctx.strokeStyle = 'rgba(79,124,255,0.04)'
+        ctx.lineWidth = 0.5
+        for (let i = 0; i < particles.length; i += 3) {
+          const p1 = particles[i]
+          for (let j = i + 1; j < Math.min(i + 6, particles.length); j += 2) {
+            const p2 = particles[j]
+            const dx = p1.x - p2.x
+            const dy = p1.y - p2.y
+            const dist = dx * dx + dy * dy
+            if (dist < 900 && dist > 25) {
+              ctx.beginPath()
+              ctx.moveTo(p1.x, p1.y)
+              ctx.lineTo(p2.x, p2.y)
+              ctx.stroke()
+            }
+          }
         }
       }
+
+      animFrame = requestAnimationFrame(draw)
     }
 
-    animFrameRef.current = requestAnimationFrame(draw)
-  }, [])
+    const start = () => {
+      if (isRunning || document.hidden) return
+      isRunning = true
+      animFrame = requestAnimationFrame(draw)
+    }
 
-  useEffect(() => {
-    visibleRef.current = true
-    animFrameRef.current = requestAnimationFrame(draw)
+    const stop = () => {
+      isRunning = false
+      cancelAnimationFrame(animFrame)
+    }
 
-    const onVisibility = () => { visibleRef.current = !document.hidden }
-    document.addEventListener('visibilitychange', onVisibility)
+    updateSize()
+    start()
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stop()
+      } else {
+        start()
+      }
+    }
+
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => updateSize())
+      : null
+    if (resizeObserver && containerRef.current) {
+      resizeObserver.observe(containerRef.current)
+    }
+    window.addEventListener('resize', updateSize)
+    document.addEventListener('visibilitychange', onVisibilityChange)
 
     return () => {
-      cancelAnimationFrame(animFrameRef.current)
-      document.removeEventListener('visibilitychange', onVisibility)
+      stop()
+      resizeObserver?.disconnect()
+      window.removeEventListener('resize', updateSize)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [draw])
+  }, [])
 
   return (
-    <div className={styles.container} ref={containerRef}>
+    <div className={styles.container} ref={containerRef} aria-hidden="true">
       <canvas ref={canvasRef} className={styles.canvas} />
     </div>
   )

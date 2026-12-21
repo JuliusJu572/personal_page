@@ -3,6 +3,11 @@ import { marked } from 'marked'
 
 type ProtectResult = { protectedContent: string; map: Record<string, string> }
 
+// TeX is plain text until KaTeX renders it. Preserve comparisons, alignment & and literal dollars.
+function escapeMath(value: string) {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
+
 function isEscaped(text: string, index: number) {
   return index > 0 && text[index - 1] === '\\'
 }
@@ -34,8 +39,8 @@ function protectBlockMath(content: string, startCount: number): { result: Protec
     }
 
     const match = content.slice(i, j + 2)
-    const key = `MATHBLOCKPLACEHOLDER${count++}`
-    map[key] = `&#36;&#36;${match.slice(2, -2)}&#36;&#36;`
+    const key = `MATHBLOCKPLACEHOLDER${count++}END`
+    map[key] = `&#36;&#36;${escapeMath(match.slice(2, -2))}&#36;&#36;`
     out += key
     i = j + 2
   }
@@ -85,8 +90,8 @@ function protectInlineMath(content: string, startCount: number): { result: Prote
     }
 
     const match = content.slice(i, j + 1)
-    const key = `MATHINLINEPLACEHOLDER${count++}`
-    map[key] = `&#36;${match.slice(1, -1)}&#36;`
+    const key = `MATHINLINEPLACEHOLDER${count++}END`
+    map[key] = `&#36;${escapeMath(match.slice(1, -1))}&#36;`
     out += key
     i = j + 1
   }
@@ -107,7 +112,7 @@ function protectMath(content: string): ProtectResult {
 function restoreMath(html: string, map: Record<string, string>) {
   let out = html
   for (const key of Object.keys(map)) {
-    out = out.replaceAll(key, map[key])
+    out = out.replaceAll(key, () => map[key])
   }
   return out
 }
@@ -124,5 +129,9 @@ export function renderMarkdownWithMath(content: string) {
   const restored = restoreMath(typeof html === 'string' ? html : String(html), map)
 
   if (typeof window === 'undefined') return restored
-  return DOMPurify.sanitize(restored, { USE_PROFILES: { html: true } })
+  return DOMPurify.sanitize(restored, {
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: ['style', 'picture', 'source', 'audio', 'video', 'track', 'form', 'input', 'button'],
+    FORBID_ATTR: ['src', 'srcset', 'poster', 'background', 'style', 'ping', 'action'],
+  })
 }
