@@ -1,3 +1,4 @@
+import { Modal } from '../ui/Modal'
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import QRCodeStyling from 'qr-code-styling'
@@ -516,7 +517,7 @@ export function DashboardPage() {
       <HomeFooter />
 
       {showRedeemSuccess && (
-        <div className={styles.modalOverlay} onClick={closeRedeemModal} role="dialog" aria-modal="true" aria-label="兑换成功">
+        <Modal className={styles.modalOverlay} dismiss={closeRedeemModal} label="兑换成功">
           <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
             <div className={styles.modalIcon}>
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
@@ -529,11 +530,11 @@ export function DashboardPage() {
               确认
             </button>
           </div>
-        </div>
+        </Modal>
       )}
 
       {showQrModal && (
-        <div className={styles.modalOverlay} onClick={() => setShowQrModal(false)} role="dialog" aria-modal="true" aria-label="邀请二维码">
+        <Modal className={styles.modalOverlay} dismiss={() => setShowQrModal(false)} label="邀请二维码">
           <div className={styles.qrModalContent} onClick={(e) => e.stopPropagation()}>
             <h3 className={styles.qrTitle}>扫码注册 · 自动填入邀请码</h3>
             <p className={styles.qrSubtitle}>邀请码已复制到剪贴板</p>
@@ -547,7 +548,7 @@ export function DashboardPage() {
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

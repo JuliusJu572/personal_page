@@ -1,3 +1,4 @@
+import { Modal } from '../ui/Modal'
 import { useCallback, useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Container } from '../ui/Container'
@@ -544,7 +545,7 @@ export function PricingPage() {
         </section>
 
         {checkoutPreview && user && (
-          <div className={styles.confirmOverlay} onClick={handleCloseModal} role="dialog" aria-modal="true" aria-label="订单确认">
+          <Modal className={styles.confirmOverlay} dismiss={handleCloseModal} label="订单确认">
             <Card variant="thick" className={styles.confirmModal} onClick={(e: React.MouseEvent) => e.stopPropagation()}>
               <h2 className={styles.confirmTitle}>
                 {checkoutPreview.isUpgrade ? '套餐升级确认' : '订单确认'}
@@ -614,7 +615,7 @@ export function PricingPage() {
               </div>
 
               {(checkoutPreview.previewError || paymentModalError) && (
-                <p className={styles.modalError}>
+                <p role="alert" className={styles.modalError}>
                   {paymentModalError || checkoutPreview.previewError}
                 </p>
               )}
@@ -633,6 +634,7 @@ export function PricingPage() {
                   variant="ghost"
                   size="sm"
                   className={styles.confirmCancelBtn}
+                  data-initial-focus
                   onClick={handleCloseModal}
                   disabled={submittingPayment}
                 >
@@ -640,7 +642,7 @@ export function PricingPage() {
                 </Button>
               </div>
             </Card>
-          </div>
+          </Modal>
         )}
       </Container>
       <HomeFooter />

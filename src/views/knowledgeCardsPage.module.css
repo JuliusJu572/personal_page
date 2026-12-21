@@ -44,11 +44,14 @@
 
 .headerActions {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: var(--spacing-md);
   align-items: center;
 }
 
 .sourceLabel {
+  overflow-wrap: anywhere;
   margin-top: calc(-1 * var(--spacing-xl));
   font-size: var(--font-size-xs);
   color: rgba(255, 255, 255, 0.25);
@@ -179,12 +182,15 @@
 }
 
 .placeholderActions {
+  flex-wrap: wrap;
   display: flex;
   gap: var(--spacing-md);
   margin-top: var(--spacing-lg);
 }
 
 .breadcrumbBar {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
@@ -216,6 +222,8 @@
 }
 
 .breadcrumbPart {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: var(--spacing-xs);
@@ -231,6 +239,7 @@
 }
 
 .breadcrumbRight {
+  flex-wrap: wrap;
   margin-left: auto;
   display: flex;
   align-items: center;
@@ -417,6 +426,7 @@
 }
 
 .pagination {
+  flex-wrap: wrap;
   display: flex;
   justify-content: center;
   gap: var(--spacing-sm);
@@ -467,15 +477,6 @@
   transition: opacity 0.25s ease;
 }
 
-.modalOverlayOpen {
-  opacity: 1;
-}
-
-.modalOverlayClosed {
-  opacity: 0;
-  pointer-events: none;
-}
-
 .modalPanel {
   width: min(980px, 100%);
   max-height: min(80vh, 820px);
@@ -501,6 +502,7 @@
 }
 
 .modalHeader {
+  flex-wrap: wrap;
   padding: var(--spacing-xl) var(--spacing-2xl);
   display: flex;
   align-items: center;
@@ -520,6 +522,7 @@
 }
 
 .modalTitle {
+  max-width: 100%;
   font-size: 22px;
   font-weight: 700;
   color: #fff;
@@ -572,7 +575,7 @@
 
 .layout {
   display: flex;
-  gap: 0;
+  gap: var(--spacing-xl);
   min-height: 0;
 }
 
@@ -586,7 +589,6 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transition: width 0.25s ease;
 }
 
 .sidebarOpen {
@@ -725,6 +727,7 @@
 
 .mainArea {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: var(--spacing-3xl);
   padding-top: var(--spacing-4xl);
@@ -782,16 +785,13 @@
 }
 
 .saveDialogActions {
+  flex-wrap: wrap;
   display: flex;
   justify-content: flex-end;
   gap: var(--spacing-md);
 }
 
-@media (max-width: 640px) {
-  .sidebarOpen {
-    width: 200px;
-  }
-
+@media (max-width: 900px) {
   .layout {
     flex-direction: column;
   }
@@ -823,3 +823,12 @@
 }
 .cloudAlert a, .sidebarEmpty a, .saveDialogActions a { color: #92c1ff; }
 .page :global(.katex-display) { overflow-x: auto; overflow-y: hidden; }
+
+@media (max-width: 560px) {
+  .mainArea { padding-top: var(--spacing-lg); gap: var(--spacing-xl); }
+  .placeholder, .saveDialog, .guideContent, .modalHeader, .modalBody { padding: var(--spacing-lg); }
+  .breadcrumbBar { border-radius: var(--radius-lg); padding: var(--spacing-md); }
+  .placeholderActions, .headerActions, .guideKeyRow { gap: var(--spacing-sm); }
+  .sourceLabel { margin-top: 0; }
+  .guideKey { min-width: 84px; padding-inline: var(--spacing-sm); }
+}

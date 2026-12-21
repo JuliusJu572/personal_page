@@ -1,0 +1,26 @@
+dialog.modal {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  color: inherit;
+  margin: 0;
+  border: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-items: flex-start;
+}
+
+.modal::backdrop {
+  background: transparent;
+}
+
+.modal > :first-child {
+  min-width: 0;
+  margin-block: auto;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px), (max-height: 560px) {
+  dialog.modal { padding: 12px; }
+}

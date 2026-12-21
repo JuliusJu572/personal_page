@@ -47,7 +47,8 @@ export function watchOrder(orderNo: string, onChange: PaymentListener) {
     }
   }
 
-  void check()
+  // A route can unmount and remount in the same tick. Only start a check for the surviving view.
+  queueMicrotask(() => { if (!controller.signal.aborted) void check() })
   return () => {
     controller.abort()
     clearTimeout(timer)

@@ -77,6 +77,17 @@ describe('platform downloads', () => {
 })
 
 describe('payment receipts and redirects', () => {
+  it('skips a status request when the view is immediately replaced', async () => {
+    const fetch = vi.fn(async () => Response.json({ order: { status: 'paid' } }))
+    const receive = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    watchOrder('1234', receive)()
+    const cancel = watchOrder('1234', receive)
+    await vi.waitFor(() => expect(receive).toHaveBeenCalledOnce())
+    expect(fetch).toHaveBeenCalledOnce()
+    cancel()
+  })
+
   it('does not overlap requests, and ignores a late result after leaving', async () => {
     vi.useFakeTimers()
     let finish!: (response: Response) => void

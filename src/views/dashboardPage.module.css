@@ -648,10 +648,13 @@
 
 .qrCanvas canvas,
 .qrCanvas svg {
+  max-width: 100%;
+  height: auto;
   border-radius: 12px;
 }
 
 .qrActions {
+  flex-wrap: wrap;
   display: flex;
   gap: 10px;
   justify-content: center;

@@ -120,7 +120,23 @@ async function prerender() {
           }
         }
         assert.deepEqual(errors, [], 'Uncaught errors ' + errors.join(' / '))
-        pages.push([route, await page.content()])
+        const snapshot = await page.content()
+        for (const width of [320, 375, 390, 768, 1366]) {
+          await page.setViewport({ width, height: 844 })
+          const measurement = await page.evaluate(async () => {
+            await document.fonts.ready
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+            return {
+              overflow: document.documentElement.scrollWidth - window.innerWidth,
+              columns: new Set([...document.querySelectorAll('[data-plan-id]')].map(node =>
+                Math.round(node.getBoundingClientRect().left))).size,
+            }
+          })
+          assert(measurement.overflow <= 1, `Horizontal overflow of ${measurement.overflow}px at ${width}px`)
+          if (route === '/pricing' && width <= 390) assert.equal(measurement.columns, 1, 'Expected one pricing column')
+        }
+        assert.deepEqual(errors, [], 'Resize errors ' + errors.join(' / '))
+        pages.push([route, snapshot])
         console.log('Verified', route)
       } catch (error) {
         throw new Error(route + ' failed: ' + error.message)

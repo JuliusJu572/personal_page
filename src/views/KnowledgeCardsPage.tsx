@@ -1,3 +1,4 @@
+import { Modal } from '../ui/Modal'
 import { formatPreview } from '../knowledgeCards/formatPreview'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -395,7 +396,7 @@ function CardsBrowser() {
   const goBack = useCallback(() => {
     if (isModalOpen) {
       setIsModalOpen(false)
-      window.setTimeout(() => setModalCard(null), 220)
+      setModalCard(null)
       return
     }
 
@@ -598,7 +599,7 @@ function CardsBrowser() {
           首页
         </button>
         {breadcrumb.map((b, idx) => (
-          <div key={`$<MathLabel value={b.label} />-${idx}`} className={styles.breadcrumbPart}>
+          <div key={`${b.label}-${idx}`} className={styles.breadcrumbPart}>
             <span className={styles.breadcrumbSep}>/</span>
             {b.resetTo === 'h1' || b.resetTo === 'h2' ? (
               <button
@@ -759,8 +760,8 @@ function CardsBrowser() {
       </div>
 
       {showSaveDialog ? (
-        <div className={styles.saveDialogOverlay} onMouseDown={(e) => !busy && e.target === e.currentTarget && setShowSaveDialog(false)}>
-          <div className={styles.saveDialog} role="dialog" aria-modal="true" aria-label="保存到云端">
+        <Modal className={styles.saveDialogOverlay} label="保存到云端" dismiss={() => { if (!busy) setShowSaveDialog(false) }}>
+          <div className={styles.saveDialog}>
             <div className={styles.saveDialogTitle}>保存到云端</div>
             <p className={styles.cloudNote}>确认后会将当前卡片名称和完整 Markdown 上传到账号。以后修改本地草稿不会自动同步。</p>
             {writeError && <p role="alert" className={styles.cloudAlert}>{writeError}</p>}
@@ -774,9 +775,8 @@ function CardsBrowser() {
               onChange={(e) => setSaveName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.nativeEvent.isComposing && !needsLogin && !conflict) void handleSave()
-                if (e.key === 'Escape' && !busy) setShowSaveDialog(false)
               }}
-              autoFocus
+              data-initial-focus
             />
             <div className={styles.saveDialogActions}>
               <Button variant="secondary" disabled={busy} onClick={() => setShowSaveDialog(false)}>
@@ -788,21 +788,11 @@ function CardsBrowser() {
                 </Button>}
             </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       {modalCard ? (
-        <div
-          className={[styles.modalOverlay, isModalOpen ? styles.modalOverlayOpen : styles.modalOverlayClosed]
-            .filter(Boolean)
-            .join(' ')}
-          role="dialog"
-          aria-modal="true"
-          aria-label="知识卡片详情"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) goBack()
-          }}
-        >
+        <Modal className={styles.modalOverlay} label="知识卡片详情" dismiss={goBack}>
           <div className={[styles.modalPanel, isModalOpen ? styles.modalPanelOpen : styles.modalPanelClosed].join(' ')}>
             <div className={styles.modalHeader}>
               <div className={styles.modalHeaderCopy}>
@@ -822,7 +812,7 @@ function CardsBrowser() {
               dangerouslySetInnerHTML={{ __html: modalHtml }}
             />
           </div>
-        </div>
+        </Modal>
       ) : null}
     </Container>
     </div>

@@ -196,6 +196,10 @@ describe('PricingPage', () => {
     expect(upgradePreviewSpy).toHaveBeenCalledWith('advanced')
     expect(createPaymentSpy).not.toHaveBeenCalled()
     expect(container.textContent).toContain('套餐升级确认')
+    const modal = container.querySelector('dialog')
+    expect(modal?.getAttribute('aria-label')).toBe('订单确认')
+    expect(document.activeElement?.textContent).toBe('取消')
+    expect(document.body.style.overflow).toBe('hidden')
 
     const confirmBtn = Array.from(container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('确认并前往支付'),
