@@ -133,9 +133,9 @@ export function CheatingBuddyPage() {
               <img
                 className={styles.heroImage}
                 src="/lucencia_hero.png"
-                alt="Lucencia 桌面客户端"
-                width={2662}
-                height={2252}
+                alt=""
+                width={512}
+                height={512}
               />
             </div>
             <h1 className={styles.title}>
@@ -144,7 +144,7 @@ export function CheatingBuddyPage() {
               <span className={styles.titleCn}>露森西娅</span>
             </h1>
             <p className={styles.desc}>
-              会议、答辩与学习实时 AI Copilot — 提供双通道语音转写、屏幕图文解析与专属知识库上下文辅助，让每一次沟通清晰高效。
+              同时转写麦克风和系统声音，选中发言就能提问。结束后可回看原句，导出纪要和复习卡片。
             </p>
           </div>
         </header>

@@ -126,13 +126,22 @@ async function prerender() {
           const measurement = await page.evaluate(async () => {
             await document.fonts.ready
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+            const title = document.querySelector('header h1')
+            const installer = document.querySelector('a[href^="/releases/"]')
             return {
+              titleHeight: title?.getBoundingClientRect().height,
+              lineHeight: title && parseFloat(getComputedStyle(title).lineHeight),
+              firstDownloadBottom: installer?.getBoundingClientRect().bottom,
               overflow: document.documentElement.scrollWidth - window.innerWidth,
               columns: new Set([...document.querySelectorAll('[data-plan-id]')].map(node =>
                 Math.round(node.getBoundingClientRect().left))).size,
             }
           })
           assert(measurement.overflow <= 1, `Horizontal overflow of ${measurement.overflow}px at ${width}px`)
+          if (route === '/download') {
+            assert(measurement.titleHeight <= measurement.lineHeight + 1, `Title wraps at ${width}px`)
+            assert(measurement.firstDownloadBottom <= 600, `First installer is below the fold at ${width}px`)
+          }
           if (route === '/pricing' && width <= 390) assert.equal(measurement.columns, 1, 'Expected one pricing column')
         }
         assert.deepEqual(errors, [], 'Resize errors ' + errors.join(' / '))
